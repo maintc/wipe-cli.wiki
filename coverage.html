@@ -1,0 +1,3721 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>calendar: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/maintc/wipe-cli/internal/calendar/calendar.go (0.0%)</option>
+				
+				<option value="file1">github.com/maintc/wipe-cli/internal/carbon/carbon.go (0.0%)</option>
+				
+				<option value="file2">github.com/maintc/wipe-cli/internal/config/config.go (0.0%)</option>
+				
+				<option value="file3">github.com/maintc/wipe-cli/internal/daemon/daemon.go (15.2%)</option>
+				
+				<option value="file4">github.com/maintc/wipe-cli/internal/discord/discord.go (11.9%)</option>
+				
+				<option value="file5">github.com/maintc/wipe-cli/internal/executor/executor.go (47.2%)</option>
+				
+				<option value="file6">github.com/maintc/wipe-cli/internal/scheduler/scheduler.go (33.3%)</option>
+				
+				<option value="file7">github.com/maintc/wipe-cli/internal/steamcmd/steamcmd.go (0.0%)</option>
+				
+				<option value="file8">github.com/maintc/wipe-cli/internal/version/version.go (0.0%)</option>
+				
+				<option value="file9">github.com/maintc/wipe-cli/test/calendar_server.go (17.8%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">no coverage</span>
+				<span class="cov1">low coverage</span>
+				<span class="cov2">*</span>
+				<span class="cov3">*</span>
+				<span class="cov4">*</span>
+				<span class="cov5">*</span>
+				<span class="cov6">*</span>
+				<span class="cov7">*</span>
+				<span class="cov8">*</span>
+				<span class="cov9">*</span>
+				<span class="cov10">high coverage</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package calendar
+
+import (
+        "fmt"
+        "io"
+        "net/http"
+        "strings"
+        "time"
+
+        ics "github.com/arran4/golang-ical"
+        "github.com/teambition/rrule-go"
+)
+
+// EventType represents the type of server event
+type EventType string
+
+const (
+        EventTypeRestart EventType = "restart"
+        EventTypeWipe    EventType = "wipe"
+)
+
+// Event represents a parsed calendar event
+type Event struct {
+        Type      EventType
+        StartTime time.Time
+        EndTime   time.Time
+        Summary   string
+}
+
+// ScheduledEvent represents an event ready for execution
+type ScheduledEvent struct {
+        Type      EventType
+        StartTime time.Time
+}
+
+// FetchCalendar downloads an .ics file from a URL
+func FetchCalendar(url string) (*ics.Calendar, error) <span class="cov0" title="0">{
+        resp, err := http.Get(url)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to fetch calendar: %w", err)
+        }</span>
+        <span class="cov0" title="0">defer resp.Body.Close()
+
+        if resp.StatusCode != http.StatusOK </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("bad status: %s", resp.Status)
+        }</span>
+
+        <span class="cov0" title="0">data, err := io.ReadAll(resp.Body)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to read response: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">cal, err := ics.ParseCalendar(strings.NewReader(string(data)))
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to parse calendar: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">return cal, nil</span>
+}
+
+// GetUpcomingEvents extracts restart and wipe events within the lookahead window
+func GetUpcomingEvents(cal *ics.Calendar, lookaheadHours int) ([]Event, error) <span class="cov0" title="0">{
+        now := time.Now()
+        windowEnd := now.Add(time.Duration(lookaheadHours) * time.Hour)
+
+        var events []Event
+
+        for _, component := range cal.Components </span><span class="cov0" title="0">{
+                if event, ok := component.(*ics.VEvent); ok </span><span class="cov0" title="0">{
+                        summaryProp := event.GetProperty(ics.ComponentPropertySummary)
+                        if summaryProp == nil </span><span class="cov0" title="0">{
+                                continue</span>
+                        }
+                        <span class="cov0" title="0">summary := strings.ToLower(strings.TrimSpace(summaryProp.Value))
+
+                        // Only process "restart" or "wipe" events
+                        var eventType EventType
+                        if summary == "restart" </span><span class="cov0" title="0">{
+                                eventType = EventTypeRestart
+                        }</span> else<span class="cov0" title="0"> if summary == "wipe" </span><span class="cov0" title="0">{
+                                eventType = EventTypeWipe
+                        }</span> else<span class="cov0" title="0"> {
+                                continue</span>
+                        }
+
+                        // Get start time
+                        <span class="cov0" title="0">dtstart := event.GetProperty(ics.ComponentPropertyDtStart)
+                        if dtstart == nil </span><span class="cov0" title="0">{
+                                continue</span>
+                        }
+
+                        <span class="cov0" title="0">startTime, err := parseTimeWithTimezone(dtstart, cal)
+                        if err != nil </span><span class="cov0" title="0">{
+                                continue</span>
+                        }
+
+                        // Get end time
+                        <span class="cov0" title="0">var endTime time.Time
+                        dtend := event.GetProperty(ics.ComponentPropertyDtEnd)
+                        if dtend != nil </span><span class="cov0" title="0">{
+                                endTime, _ = parseTimeWithTimezone(dtend, cal)
+                        }</span> else<span class="cov0" title="0"> {
+                                endTime = startTime.Add(1 * time.Hour) // Default 1 hour duration
+                        }</span>
+
+                        // Check for recurring rule (use string literal since constant may not exist)
+                        <span class="cov0" title="0">rruleProp := event.GetProperty("RRULE")
+                        if rruleProp != nil </span><span class="cov0" title="0">{
+                                // Handle recurring events
+                                recurringEvents, err := expandRecurringEvent(startTime, endTime, rruleProp.Value, now, windowEnd, eventType, summary)
+                                if err == nil </span><span class="cov0" title="0">{
+                                        events = append(events, recurringEvents...)
+                                }</span>
+                        } else<span class="cov0" title="0"> {
+                                // Single event
+                                if startTime.After(now) &amp;&amp; startTime.Before(windowEnd) </span><span class="cov0" title="0">{
+                                        events = append(events, Event{
+                                                Type:      eventType,
+                                                StartTime: startTime,
+                                                EndTime:   endTime,
+                                                Summary:   summary,
+                                        })
+                                }</span>
+                        }
+                }
+        }
+
+        <span class="cov0" title="0">return events, nil</span>
+}
+
+// expandRecurringEvent expands a recurring event within the time window
+func expandRecurringEvent(startTime, endTime time.Time, rruleStr string, windowStart, windowEnd time.Time, eventType EventType, summary string) ([]Event, error) <span class="cov0" title="0">{
+        // Parse RRULE
+        r, err := rrule.StrToRRule(rruleStr)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to parse RRULE: %w", err)
+        }</span>
+
+        // Set the DTSTART for the rule
+        <span class="cov0" title="0">r.DTStart(startTime)
+
+        // Get occurrences within the window (extended slightly for safety)
+        occurrences := r.Between(windowStart.Add(-24*time.Hour), windowEnd.Add(24*time.Hour), true)
+
+        var events []Event
+        duration := endTime.Sub(startTime)
+
+        for _, occurrence := range occurrences </span><span class="cov0" title="0">{
+                // Only include events within our actual window
+                if occurrence.After(windowStart) &amp;&amp; occurrence.Before(windowEnd) </span><span class="cov0" title="0">{
+                        events = append(events, Event{
+                                Type:      eventType,
+                                StartTime: occurrence,
+                                EndTime:   occurrence.Add(duration),
+                                Summary:   summary,
+                        })
+                }</span>
+        }
+
+        <span class="cov0" title="0">return events, nil</span>
+}
+
+// parseTimeWithTimezone parses time from iCalendar property, respecting TZID parameter
+func parseTimeWithTimezone(prop *ics.IANAProperty, cal *ics.Calendar) (time.Time, error) <span class="cov0" title="0">{
+        if prop == nil </span><span class="cov0" title="0">{
+                return time.Time{}, fmt.Errorf("nil property")
+        }</span>
+
+        <span class="cov0" title="0">timeStr := prop.Value
+
+        // Check if there's a TZID parameter
+        tzid := ""
+        if prop.ICalParameters != nil </span><span class="cov0" title="0">{
+                if tzidParam, ok := prop.ICalParameters["TZID"]; ok &amp;&amp; len(tzidParam) &gt; 0 </span><span class="cov0" title="0">{
+                        tzid = tzidParam[0]
+                }</span>
+        }
+
+        // If we have a TZID, try to load that timezone
+        <span class="cov0" title="0">var loc *time.Location
+        if tzid != "" </span><span class="cov0" title="0">{
+                // Try to load the timezone by IANA name
+                if l, err := time.LoadLocation(tzid); err == nil </span><span class="cov0" title="0">{
+                        loc = l
+                }</span> else<span class="cov0" title="0"> {
+                        // Fallback to UTC if we can't load the timezone
+                        loc = time.UTC
+                }</span>
+        }
+
+        // Common iCalendar time formats
+        <span class="cov0" title="0">formats := []string{
+                "20060102T150405Z",     // UTC format (Z suffix means UTC)
+                "20060102T150405",      // Local/TZID format
+                "2006-01-02T15:04:05Z", // ISO 8601 UTC
+                "2006-01-02T15:04:05",  // ISO 8601 local
+        }
+
+        for _, format := range formats </span><span class="cov0" title="0">{
+                var t time.Time
+                var err error
+
+                // If time string ends with Z, it's UTC regardless of TZID
+                if strings.HasSuffix(timeStr, "Z") </span><span class="cov0" title="0">{
+                        t, err = time.Parse(format, timeStr)
+                }</span> else<span class="cov0" title="0"> if loc != nil </span><span class="cov0" title="0">{
+                        // Parse in the specified timezone
+                        t, err = time.ParseInLocation(format, timeStr, loc)
+                }</span> else<span class="cov0" title="0"> {
+                        // Parse as UTC if no timezone specified
+                        t, err = time.Parse(format, timeStr)
+                }</span>
+
+                <span class="cov0" title="0">if err == nil </span><span class="cov0" title="0">{
+                        return t, nil
+                }</span>
+        }
+
+        <span class="cov0" title="0">return time.Time{}, fmt.Errorf("unable to parse time: %s (tzid: %s)", timeStr, tzid)</span>
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package carbon
+
+import (
+        "crypto/sha256"
+        "encoding/hex"
+        "encoding/json"
+        "fmt"
+        "io"
+        "log"
+        "net/http"
+        "os"
+        "os/exec"
+        "path/filepath"
+        "strings"
+        "sync"
+
+        "github.com/maintc/wipe-cli/internal/discord"
+)
+
+const (
+        CarbonReleasesAPI = "https://api.carbonmod.gg/releases/"
+        CarbonBase        = "/opt/carbon"
+        CarbonMainURL     = "https://github.com/CarbonCommunity/Carbon/releases/download/production_build/Carbon.Linux.Release.tar.gz"
+        CarbonStagingURL  = "https://github.com/CarbonCommunity/Carbon/releases/download/rustbeta_staging_build/Carbon.Linux.Debug.tar.gz"
+        RustEditURL       = "https://github.com/k1lly0u/Oxide.Ext.RustEdit/raw/master/Oxide.Ext.RustEdit.dll"
+)
+
+var (
+        // installingMutex prevents concurrent Carbon installations
+        installingMutex    sync.Mutex
+        installingBranches = make(map[string]bool)
+        // branchLocks provides per-branch RW locks to coordinate installs vs syncs
+        branchLocks = make(map[string]*sync.RWMutex)
+        branchMutex sync.Mutex
+)
+
+// CarbonRelease represents a Carbon release from the API
+type CarbonRelease struct {
+        Name       string `json:"name"`
+        Version    string `json:"version"`
+        DateString string `json:"date_string"`
+        Date       int64  `json:"date"`
+        Protocol   string `json:"protocol"`
+        Prerelease bool   `json:"prerelease"`
+}
+
+// getBranchLock gets or creates an RWMutex for a specific branch
+func getBranchLock(branch string) *sync.RWMutex <span class="cov0" title="0">{
+        branchMutex.Lock()
+        defer branchMutex.Unlock()
+
+        if lock, exists := branchLocks[branch]; exists </span><span class="cov0" title="0">{
+                return lock
+        }</span>
+
+        <span class="cov0" title="0">lock := &amp;sync.RWMutex{}
+        branchLocks[branch] = lock
+        return lock</span>
+}
+
+// AcquireReadLock acquires a read lock for a branch (used by syncServer)
+// Returns an unlock function that must be called when done reading
+func AcquireReadLock(branch string) func() <span class="cov0" title="0">{
+        if branch == "" || branch == "main" </span><span class="cov0" title="0">{
+                branch = "main"
+        }</span>
+        <span class="cov0" title="0">lock := getBranchLock(branch)
+        lock.RLock()
+        log.Printf("Acquired Carbon read lock for branch '%s'", branch)
+        return func() </span><span class="cov0" title="0">{
+                lock.RUnlock()
+                log.Printf("Released Carbon read lock for branch '%s'", branch)
+        }</span>
+}
+
+// getCarbonPath returns the installation path for a branch
+func getCarbonPath(branch string) string <span class="cov0" title="0">{
+        if branch == "" || branch == "main" </span><span class="cov0" title="0">{
+                return filepath.Join(CarbonBase, "main")
+        }</span>
+        <span class="cov0" title="0">return filepath.Join(CarbonBase, branch)</span>
+}
+
+// isCarbonInstalled checks if Carbon is installed
+func isCarbonInstalled(path string) bool <span class="cov0" title="0">{
+        carbonDLL := filepath.Join(path, "carbon", "managed", "Carbon.dll")
+        _, err := os.Stat(carbonDLL)
+        return err == nil
+}</span>
+
+// CheckForCarbonUpdates checks if Carbon has updates available
+func CheckForCarbonUpdates(branch, webhookURL string) (bool, string, error) <span class="cov0" title="0">{
+        installPath := getCarbonPath(branch)
+
+        // Check if Carbon is installed
+        if !isCarbonInstalled(installPath) </span><span class="cov0" title="0">{
+                return false, "", nil
+        }</span>
+
+        // Get current installed version
+        <span class="cov0" title="0">versionPath := filepath.Join(installPath, "version.txt")
+        currentVersionData, err := os.ReadFile(versionPath)
+        if err != nil </span><span class="cov0" title="0">{
+                log.Printf("Warning: Could not read current Carbon version for %s: %v", branch, err)
+                return false, "", nil
+        }</span>
+        <span class="cov0" title="0">currentVersion := strings.TrimSpace(string(currentVersionData))
+
+        // Get latest version from Carbon API
+        latestVersion, err := getLatestCarbonVersion(branch)
+        if err != nil </span><span class="cov0" title="0">{
+                log.Printf("Error checking for Carbon updates: %v", err)
+                return false, "", err
+        }</span>
+
+        // Compare versions
+        <span class="cov0" title="0">if currentVersion != latestVersion </span><span class="cov0" title="0">{
+                log.Printf("Carbon update available for branch %s: %s -&gt; %s", branch, currentVersion, latestVersion)
+
+                // Send notification
+                discord.SendInfo(webhookURL, "Carbon Update Available",
+                        fmt.Sprintf("Carbon has an update available\n\nCurrent: **%s**\nAvailable: **%s**",
+                                currentVersion, latestVersion))
+
+                return true, latestVersion, nil
+        }</span>
+
+        <span class="cov0" title="0">return false, currentVersion, nil</span>
+}
+
+// getBuildNameForBranch returns the Carbon build name for a given branch
+func getBuildNameForBranch(branch string) string <span class="cov0" title="0">{
+        if branch == "" || branch == "main" </span><span class="cov0" title="0">{
+                return "production_build"
+        }</span>
+        <span class="cov0" title="0">if branch == "staging" </span><span class="cov0" title="0">{
+                return "rustbeta_staging_build"
+        }</span>
+        // Default to production for unknown branches
+        <span class="cov0" title="0">log.Printf("Warning: Unknown Carbon branch '%s', defaulting to production_build", branch)
+        return "production_build"</span>
+}
+
+// getLatestCarbonVersion queries the Carbon API for the latest version of a branch
+func getLatestCarbonVersion(branch string) (string, error) <span class="cov0" title="0">{
+        resp, err := http.Get(CarbonReleasesAPI)
+        if err != nil </span><span class="cov0" title="0">{
+                return "", fmt.Errorf("failed to fetch Carbon API: %w", err)
+        }</span>
+        <span class="cov0" title="0">defer resp.Body.Close()
+
+        if resp.StatusCode != http.StatusOK </span><span class="cov0" title="0">{
+                return "", fmt.Errorf("carbon API returned status %d", resp.StatusCode)
+        }</span>
+
+        <span class="cov0" title="0">body, err := io.ReadAll(resp.Body)
+        if err != nil </span><span class="cov0" title="0">{
+                return "", fmt.Errorf("failed to read Carbon API response: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">var releases []CarbonRelease
+        if err := json.Unmarshal(body, &amp;releases); err != nil </span><span class="cov0" title="0">{
+                return "", fmt.Errorf("failed to parse Carbon API response: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">if len(releases) == 0 </span><span class="cov0" title="0">{
+                return "", fmt.Errorf("no Carbon releases found")
+        }</span>
+
+        // Find the release matching the branch's build name
+        <span class="cov0" title="0">buildName := getBuildNameForBranch(branch)
+        for _, release := range releases </span><span class="cov0" title="0">{
+                if release.Name == buildName </span><span class="cov0" title="0">{
+                        return release.Version, nil
+                }</span>
+        }
+
+        <span class="cov0" title="0">return "", fmt.Errorf("no Carbon release found for build '%s'", buildName)</span>
+}
+
+// GetCarbonDownloadURL returns the download URL for a Carbon branch
+func GetCarbonDownloadURL(branch string) string <span class="cov0" title="0">{
+        if branch == "" || branch == "main" </span><span class="cov0" title="0">{
+                return CarbonMainURL
+        }</span>
+        <span class="cov0" title="0">if branch == "staging" </span><span class="cov0" title="0">{
+                return CarbonStagingURL
+        }</span>
+        // Default to main for unknown branches
+        <span class="cov0" title="0">log.Printf("Warning: Unknown Carbon branch '%s', defaulting to main", branch)
+        return CarbonMainURL</span>
+}
+
+// InstallCarbon installs Carbon for a specific branch
+func InstallCarbon(branch, webhookURL string) error <span class="cov0" title="0">{
+        // Check if this branch is already being installed
+        installingMutex.Lock()
+        if installingBranches[branch] </span><span class="cov0" title="0">{
+                installingMutex.Unlock()
+                log.Printf("Carbon for branch '%s' is already being installed, skipping", branch)
+                return nil
+        }</span>
+        <span class="cov0" title="0">installingBranches[branch] = true
+        installingMutex.Unlock()
+
+        // Ensure we mark installation as complete when done
+        defer func() </span><span class="cov0" title="0">{
+                installingMutex.Lock()
+                delete(installingBranches, branch)
+                installingMutex.Unlock()
+        }</span>()
+
+        // Normalize branch for lock acquisition
+        <span class="cov0" title="0">lockBranch := branch
+        if lockBranch == "" </span><span class="cov0" title="0">{
+                lockBranch = "main"
+        }</span>
+
+        // Acquire WRITE lock for this branch to block syncServer reads during install
+        <span class="cov0" title="0">branchLock := getBranchLock(lockBranch)
+        branchLock.Lock()
+        defer branchLock.Unlock()
+
+        installPath := getCarbonPath(branch)
+        downloadURL := GetCarbonDownloadURL(branch)
+
+        log.Printf("Installing Carbon for branch '%s' to %s", branch, installPath)
+
+        // Read old tarball hash BEFORE wiping the directory
+        oldHash := ""
+        hashPath := filepath.Join(installPath, "hash.txt")
+        if data, err := os.ReadFile(hashPath); err == nil </span><span class="cov0" title="0">{
+                oldHash = strings.TrimSpace(string(data))
+        }</span>
+
+        // Read old version for notifications
+        <span class="cov0" title="0">oldVersion := ""
+        versionPath := filepath.Join(installPath, "version.txt")
+        if data, err := os.ReadFile(versionPath); err == nil </span><span class="cov0" title="0">{
+                oldVersion = strings.TrimSpace(string(data))
+        }</span>
+
+        // Download Carbon to a temp file first so we can hash before committing
+        <span class="cov0" title="0">tmpTarPath := filepath.Join(os.TempDir(), fmt.Sprintf("carbon-%s.tar.gz", branch))
+        log.Printf("Downloading Carbon from %s...", downloadURL)
+
+        if err := downloadFile(downloadURL, tmpTarPath); err != nil </span><span class="cov0" title="0">{
+                errMsg := fmt.Sprintf("failed to download Carbon: %v", err)
+                discord.SendError(webhookURL, "Carbon Installation Failed",
+                        fmt.Sprintf("Failed to install Carbon for branch **%s**\n\n%s", branch, errMsg))
+                return fmt.Errorf("%s", errMsg)
+        }</span>
+        <span class="cov0" title="0">defer os.Remove(tmpTarPath) // Clean up temp file
+
+        // Hash the downloaded tarball
+        newHash, err := hashFile(tmpTarPath)
+        if err != nil </span><span class="cov0" title="0">{
+                log.Printf("Warning: Could not hash downloaded tarball: %v", err)
+                // Continue anyway - better to install than skip
+        }</span>
+
+        // If hash matches the old install, the CDN served stale content
+        <span class="cov0" title="0">if oldHash != "" &amp;&amp; newHash == oldHash </span><span class="cov0" title="0">{
+                log.Printf("Warning: Downloaded Carbon tarball hash matches previous install (hash: %s)", newHash[:12])
+                log.Printf("The download source may be serving cached/stale content — skipping update")
+                discord.SendWarning(webhookURL, "Carbon Update Stale",
+                        fmt.Sprintf("Carbon update for branch **%s** was detected by the API, "+
+                                "but the download source served identical content (possible CDN cache).\n\n"+
+                                "The update will be retried on the next check cycle.", branch))
+                return nil
+        }</span>
+
+        // Content is different — proceed with installation
+
+        // Remove old branch directory
+        <span class="cov0" title="0">if err := os.RemoveAll(installPath); err != nil </span><span class="cov0" title="0">{
+                errMsg := fmt.Sprintf("failed to remove old Carbon directory: %v", err)
+                discord.SendError(webhookURL, "Carbon Installation Failed",
+                        fmt.Sprintf("Failed to install Carbon for branch **%s**\n\n%s", branch, errMsg))
+                return fmt.Errorf("%s", errMsg)
+        }</span>
+
+        // Create fresh Carbon directory
+        <span class="cov0" title="0">if err := os.MkdirAll(installPath, 0755); err != nil </span><span class="cov0" title="0">{
+                errMsg := fmt.Sprintf("failed to create Carbon directory: %v", err)
+                discord.SendError(webhookURL, "Carbon Installation Failed",
+                        fmt.Sprintf("Failed to install Carbon for branch **%s**\n\n%s", branch, errMsg))
+                return fmt.Errorf("%s", errMsg)
+        }</span>
+
+        // Move tarball into install directory and extract
+        <span class="cov0" title="0">tarPath := filepath.Join(installPath, "carbon.tar.gz")
+        if err := os.Rename(tmpTarPath, tarPath); err != nil </span><span class="cov0" title="0">{
+                // Rename may fail across filesystems, fall back to copy
+                if err := copyFile(tmpTarPath, tarPath); err != nil </span><span class="cov0" title="0">{
+                        errMsg := fmt.Sprintf("failed to move Carbon tarball: %v", err)
+                        discord.SendError(webhookURL, "Carbon Installation Failed",
+                                fmt.Sprintf("Failed to install Carbon for branch **%s**\n\n%s", branch, errMsg))
+                        return fmt.Errorf("%s", errMsg)
+                }</span>
+        }
+
+        <span class="cov0" title="0">log.Printf("Extracting Carbon...")
+        if err := extractTarGz(tarPath, installPath); err != nil </span><span class="cov0" title="0">{
+                errMsg := fmt.Sprintf("failed to extract Carbon: %v", err)
+                discord.SendError(webhookURL, "Carbon Installation Failed",
+                        fmt.Sprintf("Failed to install Carbon for branch **%s**\n\n%s", branch, errMsg))
+                return fmt.Errorf("%s", errMsg)
+        }</span>
+
+        // Download RustEdit extension
+        <span class="cov0" title="0">log.Printf("Downloading RustEdit extension...")
+        rustEditPath := filepath.Join(installPath, "carbon", "extensions", "Oxide.Ext.RustEdit.dll")
+        if err := os.MkdirAll(filepath.Dir(rustEditPath), 0755); err == nil </span><span class="cov0" title="0">{
+                if err := downloadFile(RustEditURL, rustEditPath); err != nil </span><span class="cov0" title="0">{
+                        log.Printf("Warning: Failed to download RustEdit extension: %v", err)
+                        // Not critical, continue
+                }</span>
+        }
+
+        // Get latest version from API and save it
+        <span class="cov0" title="0">version, err := getLatestCarbonVersion(branch)
+        if err != nil </span><span class="cov0" title="0">{
+                log.Printf("Warning: Could not get Carbon version: %v", err)
+                version = "unknown"
+        }</span>
+
+        <span class="cov0" title="0">if err := os.WriteFile(versionPath, []byte(version), 0644); err != nil </span><span class="cov0" title="0">{
+                log.Printf("Warning: Could not write version file: %v", err)
+        }</span>
+
+        // Save tarball hash for future comparison
+        <span class="cov0" title="0">if newHash != "" </span><span class="cov0" title="0">{
+                if err := os.WriteFile(hashPath, []byte(newHash), 0644); err != nil </span><span class="cov0" title="0">{
+                        log.Printf("Warning: Could not write hash file: %v", err)
+                }</span>
+        }
+
+        // Clean up tar file
+        <span class="cov0" title="0">os.Remove(tarPath)
+
+        log.Printf("✓ Successfully installed Carbon for branch '%s' (version: %s)", branch, version)
+        if oldVersion != "" &amp;&amp; oldVersion != version </span><span class="cov0" title="0">{
+                discord.SendSuccess(webhookURL, "Carbon Update Complete",
+                        fmt.Sprintf("Carbon for branch **%s** updated\n\nFrom: **%s**\nTo: **%s**", branch, oldVersion, version))
+        }</span> else<span class="cov0" title="0"> {
+                discord.SendSuccess(webhookURL, "Carbon Installation Complete",
+                        fmt.Sprintf("Carbon for branch **%s** installed successfully\n\nVersion: **%s**", branch, version))
+        }</span>
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+// EnsureCarbonInstalled checks if Carbon is installed and installs it if not
+func EnsureCarbonInstalled(branch, webhookURL string) error <span class="cov0" title="0">{
+        installPath := getCarbonPath(branch)
+
+        // Check if Carbon is already installed
+        if isCarbonInstalled(installPath) </span><span class="cov0" title="0">{
+                log.Printf("Carbon for branch '%s' already installed at %s", branch, installPath)
+                return nil
+        }</span>
+
+        <span class="cov0" title="0">log.Printf("Carbon for branch '%s' not found at %s, installing...", branch, installPath)
+        return InstallCarbon(branch, webhookURL)</span>
+}
+
+// hashFile computes the SHA-256 hash of a file
+func hashFile(path string) (string, error) <span class="cov0" title="0">{
+        f, err := os.Open(path)
+        if err != nil </span><span class="cov0" title="0">{
+                return "", err
+        }</span>
+        <span class="cov0" title="0">defer f.Close()
+
+        h := sha256.New()
+        if _, err := io.Copy(h, f); err != nil </span><span class="cov0" title="0">{
+                return "", err
+        }</span>
+        <span class="cov0" title="0">return hex.EncodeToString(h.Sum(nil)), nil</span>
+}
+
+// copyFile copies a file from src to dst
+func copyFile(src, dst string) error <span class="cov0" title="0">{
+        in, err := os.Open(src)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov0" title="0">defer in.Close()
+
+        out, err := os.Create(dst)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov0" title="0">defer out.Close()
+
+        if _, err := io.Copy(out, in); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov0" title="0">return out.Close()</span>
+}
+
+// downloadFile downloads a file from a URL
+func downloadFile(url, filepath string) error <span class="cov0" title="0">{
+        resp, err := http.Get(url)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov0" title="0">defer resp.Body.Close()
+
+        if resp.StatusCode != http.StatusOK </span><span class="cov0" title="0">{
+                return fmt.Errorf("bad status: %s", resp.Status)
+        }</span>
+
+        <span class="cov0" title="0">out, err := os.Create(filepath)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov0" title="0">defer out.Close()
+
+        _, err = io.Copy(out, resp.Body)
+        return err</span>
+}
+
+// extractTarGz extracts a tar.gz file to a destination
+func extractTarGz(tarPath, destPath string) error <span class="cov0" title="0">{
+        // Use --no-same-owner so files are owned by the running user
+        // instead of preserving UIDs from the archive (e.g. 1001:1001)
+        cmd := exec.Command("tar", "--no-same-owner", "-xzf", tarPath, "-C", destPath)
+        output, err := cmd.CombinedOutput()
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("tar extraction failed: %w\nOutput: %s", err, output)
+        }</span>
+        <span class="cov0" title="0">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package config
+
+import (
+        "fmt"
+        "os"
+        "os/user"
+        "path/filepath"
+
+        "github.com/spf13/viper"
+)
+
+const (
+        ConfigDir  = ".config/wiped"
+        ConfigFile = "config.yaml"
+)
+
+var (
+        // CustomConfigPath allows overriding the default config path
+        // Useful for testing or alternative deployments
+        CustomConfigPath string
+)
+
+// Server represents a Rust server to monitor
+type Server struct {
+        Name           string `mapstructure:"name" yaml:"name"`
+        Path           string `mapstructure:"path" yaml:"path"`
+        CalendarURL    string `mapstructure:"calendar_url" yaml:"calendar_url"`
+        Branch         string `mapstructure:"branch" yaml:"branch"`                   // Rust server branch (default: main)
+        WipeBlueprints bool   `mapstructure:"wipe_blueprints" yaml:"wipe_blueprints"` // Whether to delete blueprints on wipe (default: false)
+        GenerateMap    bool   `mapstructure:"generate_map" yaml:"generate_map"`       // Whether to generate maps via generate-maps.sh (default: false)
+}
+
+// Config holds the application configuration
+type Config struct {
+        // How far ahead to look for events (in hours)
+        LookaheadHours int `mapstructure:"lookahead_hours"`
+        // How often to check calendars (in seconds)
+        CheckInterval int `mapstructure:"check_interval"`
+        // How long to wait after event time before executing (in seconds)
+        EventDelay int `mapstructure:"event_delay"`
+        // Discord webhook URL for notifications
+        DiscordWebhook string `mapstructure:"discord_webhook"`
+        // Discord user IDs to mention in notifications
+        DiscordMentionUsers []string `mapstructure:"discord_mention_users"`
+        // Discord role IDs to mention in notifications
+        DiscordMentionRoles []string `mapstructure:"discord_mention_roles"`
+        // How many hours before a wipe to generate the map (default: 24)
+        MapGenerationHours int `mapstructure:"map_generation_hours"`
+        // Servers to monitor
+        Servers []Server `mapstructure:"servers"`
+}
+
+// InitConfig initializes the configuration system
+func InitConfig() <span class="cov0" title="0">{
+        var configPath string
+
+        // Use custom config path if set, otherwise use default
+        if CustomConfigPath != "" </span><span class="cov0" title="0">{
+                // Custom path provided - use it directly
+                viper.SetConfigFile(CustomConfigPath)
+                configPath = filepath.Dir(CustomConfigPath)
+        }</span> else<span class="cov0" title="0"> {
+                // Default path
+                // When running under sudo, os.UserHomeDir() returns /root.
+                // Use SUDO_USER to resolve the original user's home directory.
+                home, err := getEffectiveHomeDir()
+                if err != nil </span><span class="cov0" title="0">{
+                        fmt.Fprintf(os.Stderr, "Error getting home directory: %v\n", err)
+                        return
+                }</span>
+
+                <span class="cov0" title="0">configPath = filepath.Join(home, ConfigDir)
+                viper.AddConfigPath(configPath)
+                viper.SetConfigName("config")
+                viper.SetConfigType("yaml")</span>
+        }
+
+        // Set defaults
+        <span class="cov0" title="0">viper.SetDefault("lookahead_hours", 24)
+        viper.SetDefault("check_interval", 30)
+        viper.SetDefault("event_delay", 5)
+        viper.SetDefault("discord_webhook", "")
+        viper.SetDefault("discord_mention_users", []string{})
+        viper.SetDefault("discord_mention_roles", []string{})
+        viper.SetDefault("map_generation_hours", 22)
+        viper.SetDefault("servers", []Server{})
+
+        // Create config directory if it doesn't exist
+        if err := os.MkdirAll(configPath, 0755); err != nil </span><span class="cov0" title="0">{
+                fmt.Fprintf(os.Stderr, "Error creating config directory: %v\n", err)
+        }</span>
+
+        // Read config file if it exists
+        <span class="cov0" title="0">if err := viper.ReadInConfig(); err != nil </span><span class="cov0" title="0">{
+                if _, ok := err.(viper.ConfigFileNotFoundError); ok </span><span class="cov0" title="0">{
+                        // Config file not found; create it with defaults
+                        if err := viper.SafeWriteConfig(); err != nil </span><span class="cov0" title="0">{
+                                fmt.Fprintf(os.Stderr, "Error creating config file: %v\n", err)
+                        }</span>
+                }
+        }
+}
+
+// getEffectiveHomeDir returns the home directory of the effective user.
+// When running under sudo, it uses SUDO_USER to find the original user's
+// home directory instead of /root.
+func getEffectiveHomeDir() (string, error) <span class="cov0" title="0">{
+        if sudoUser := os.Getenv("SUDO_USER"); sudoUser != "" </span><span class="cov0" title="0">{
+                u, err := user.Lookup(sudoUser)
+                if err != nil </span><span class="cov0" title="0">{
+                        return "", fmt.Errorf("failed to look up SUDO_USER %q: %w", sudoUser, err)
+                }</span>
+                <span class="cov0" title="0">return u.HomeDir, nil</span>
+        }
+        <span class="cov0" title="0">return os.UserHomeDir()</span>
+}
+
+// GetConfig returns the current configuration
+func GetConfig() (*Config, error) <span class="cov0" title="0">{
+        // Reload config from disk to pick up external changes
+        if err := viper.ReadInConfig(); err != nil </span><span class="cov0" title="0">{
+                // If file doesn't exist, that's okay - we'll use defaults
+                if _, ok := err.(viper.ConfigFileNotFoundError); !ok </span><span class="cov0" title="0">{
+                        return nil, fmt.Errorf("failed to read config: %w", err)
+                }</span>
+        }
+
+        <span class="cov0" title="0">var cfg Config
+        if err := viper.Unmarshal(&amp;cfg); err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to unmarshal config: %w", err)
+        }</span>
+        <span class="cov0" title="0">return &amp;cfg, nil</span>
+}
+
+// SaveConfig persists the configuration to disk
+func SaveConfig() error <span class="cov0" title="0">{
+        return viper.WriteConfig()
+}</span>
+
+// AddServer adds a new server to the configuration
+func AddServer(name, path, calendarURL, branch string, wipeBlueprints, generateMap bool) error <span class="cov0" title="0">{
+        cfg, err := GetConfig()
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to get config: %w", err)
+        }</span>
+
+        // Check if server path already exists
+        <span class="cov0" title="0">for _, s := range cfg.Servers </span><span class="cov0" title="0">{
+                if s.Path == path </span><span class="cov0" title="0">{
+                        return fmt.Errorf("server with path %s already exists", path)
+                }</span>
+        }
+
+        // Default to main branch if not specified
+        <span class="cov0" title="0">if branch == "" </span><span class="cov0" title="0">{
+                branch = "main"
+        }</span>
+
+        // Add new server
+        <span class="cov0" title="0">cfg.Servers = append(cfg.Servers, Server{
+                Name:           name,
+                Path:           path,
+                CalendarURL:    calendarURL,
+                Branch:         branch,
+                WipeBlueprints: wipeBlueprints,
+                GenerateMap:    generateMap,
+        })
+
+        // Update viper
+        viper.Set("servers", cfg.Servers)
+        return SaveConfig()</span>
+}
+
+// RemoveServer removes a server from the configuration by path
+func RemoveServer(identifier string) error <span class="cov0" title="0">{
+        cfg, err := GetConfig()
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to get config: %w", err)
+        }</span>
+
+        // Find and remove server (match by name or path)
+        <span class="cov0" title="0">found := false
+        newServers := make([]Server, 0)
+        for _, s := range cfg.Servers </span><span class="cov0" title="0">{
+                if s.Name != identifier &amp;&amp; s.Path != identifier </span><span class="cov0" title="0">{
+                        newServers = append(newServers, s)
+                }</span> else<span class="cov0" title="0"> {
+                        found = true
+                }</span>
+        }
+
+        <span class="cov0" title="0">if !found </span><span class="cov0" title="0">{
+                return fmt.Errorf("server '%s' not found (try name or path)", identifier)
+        }</span>
+
+        // Update viper
+        <span class="cov0" title="0">viper.Set("servers", newServers)
+        return SaveConfig()</span>
+}
+
+// UpdateServer updates an existing server's configuration
+func UpdateServer(identifier string, updates map[string]interface{}) error <span class="cov0" title="0">{
+        cfg, err := GetConfig()
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to get config: %w", err)
+        }</span>
+
+        // Find the server (match by name or path)
+        <span class="cov0" title="0">found := false
+        for i, s := range cfg.Servers </span><span class="cov0" title="0">{
+                if s.Name == identifier || s.Path == identifier </span><span class="cov0" title="0">{
+                        found = true
+
+                        // Apply updates
+                        if name, ok := updates["name"].(string); ok &amp;&amp; name != "" </span><span class="cov0" title="0">{
+                                cfg.Servers[i].Name = name
+                        }</span>
+                        <span class="cov0" title="0">if calendarURL, ok := updates["calendar_url"].(string); ok &amp;&amp; calendarURL != "" </span><span class="cov0" title="0">{
+                                cfg.Servers[i].CalendarURL = calendarURL
+                        }</span>
+                        <span class="cov0" title="0">if branch, ok := updates["branch"].(string); ok &amp;&amp; branch != "" </span><span class="cov0" title="0">{
+                                cfg.Servers[i].Branch = branch
+                        }</span>
+                        <span class="cov0" title="0">if wipeBlueprints, ok := updates["wipe_blueprints"].(bool); ok </span><span class="cov0" title="0">{
+                                cfg.Servers[i].WipeBlueprints = wipeBlueprints
+                        }</span>
+                        <span class="cov0" title="0">if generateMap, ok := updates["generate_map"].(bool); ok </span><span class="cov0" title="0">{
+                                cfg.Servers[i].GenerateMap = generateMap
+                        }</span>
+
+                        <span class="cov0" title="0">break</span>
+                }
+        }
+
+        <span class="cov0" title="0">if !found </span><span class="cov0" title="0">{
+                return fmt.Errorf("server '%s' not found (try name or path)", identifier)
+        }</span>
+
+        // Update viper
+        <span class="cov0" title="0">viper.Set("servers", cfg.Servers)
+        return SaveConfig()</span>
+}
+
+// ListServers returns all configured servers
+func ListServers() ([]Server, error) <span class="cov0" title="0">{
+        cfg, err := GetConfig()
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to get config: %w", err)
+        }</span>
+        <span class="cov0" title="0">return cfg.Servers, nil</span>
+}
+
+// SetCheckInterval sets the calendar check interval
+func SetCheckInterval(seconds int) error <span class="cov0" title="0">{
+        if seconds &lt; 10 </span><span class="cov0" title="0">{
+                return fmt.Errorf("check interval must be at least 10 seconds")
+        }</span>
+        <span class="cov0" title="0">viper.Set("check_interval", seconds)
+        return SaveConfig()</span>
+}
+
+// SetLookaheadHours sets the event lookahead window
+func SetLookaheadHours(hours int) error <span class="cov0" title="0">{
+        if hours &lt; 1 </span><span class="cov0" title="0">{
+                return fmt.Errorf("lookahead hours must be at least 1 hour")
+        }</span>
+        <span class="cov0" title="0">viper.Set("lookahead_hours", hours)
+        return SaveConfig()</span>
+}
+
+// SetDiscordWebhook sets the Discord webhook URL
+func SetDiscordWebhook(url string) error <span class="cov0" title="0">{
+        viper.Set("discord_webhook", url)
+        return SaveConfig()
+}</span>
+
+// SetEventDelay sets the event delay
+func SetEventDelay(seconds int) error <span class="cov0" title="0">{
+        if seconds &lt; 0 </span><span class="cov0" title="0">{
+                return fmt.Errorf("event delay must be at least 0 seconds")
+        }</span>
+        <span class="cov0" title="0">viper.Set("event_delay", seconds)
+        return SaveConfig()</span>
+}
+
+// SetMapGenerationHours sets how many hours before a wipe to generate maps
+func SetMapGenerationHours(hours int) error <span class="cov0" title="0">{
+        if hours &lt; 1 </span><span class="cov0" title="0">{
+                return fmt.Errorf("map generation hours must be at least 1 hour")
+        }</span>
+        <span class="cov0" title="0">viper.Set("map_generation_hours", hours)
+        return SaveConfig()</span>
+}
+
+// AddDiscordMentionUser adds a Discord user ID to the mention list
+func AddDiscordMentionUser(userID string) error <span class="cov0" title="0">{
+        cfg, err := GetConfig()
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        // Check if already exists
+        <span class="cov0" title="0">for _, id := range cfg.DiscordMentionUsers </span><span class="cov0" title="0">{
+                if id == userID </span><span class="cov0" title="0">{
+                        return fmt.Errorf("user ID %s already in mention list", userID)
+                }</span>
+        }
+
+        <span class="cov0" title="0">cfg.DiscordMentionUsers = append(cfg.DiscordMentionUsers, userID)
+        viper.Set("discord_mention_users", cfg.DiscordMentionUsers)
+        return SaveConfig()</span>
+}
+
+// RemoveDiscordMentionUser removes a Discord user ID from the mention list
+func RemoveDiscordMentionUser(userID string) error <span class="cov0" title="0">{
+        cfg, err := GetConfig()
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">found := false
+        newList := []string{}
+        for _, id := range cfg.DiscordMentionUsers </span><span class="cov0" title="0">{
+                if id != userID </span><span class="cov0" title="0">{
+                        newList = append(newList, id)
+                }</span> else<span class="cov0" title="0"> {
+                        found = true
+                }</span>
+        }
+
+        <span class="cov0" title="0">if !found </span><span class="cov0" title="0">{
+                return fmt.Errorf("user ID %s not found in mention list", userID)
+        }</span>
+
+        <span class="cov0" title="0">viper.Set("discord_mention_users", newList)
+        return SaveConfig()</span>
+}
+
+// AddDiscordMentionRole adds a Discord role ID to the mention list
+func AddDiscordMentionRole(roleID string) error <span class="cov0" title="0">{
+        cfg, err := GetConfig()
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        // Check if already exists
+        <span class="cov0" title="0">for _, id := range cfg.DiscordMentionRoles </span><span class="cov0" title="0">{
+                if id == roleID </span><span class="cov0" title="0">{
+                        return fmt.Errorf("role ID %s already in mention list", roleID)
+                }</span>
+        }
+
+        <span class="cov0" title="0">cfg.DiscordMentionRoles = append(cfg.DiscordMentionRoles, roleID)
+        viper.Set("discord_mention_roles", cfg.DiscordMentionRoles)
+        return SaveConfig()</span>
+}
+
+// RemoveDiscordMentionRole removes a Discord role ID from the mention list
+func RemoveDiscordMentionRole(roleID string) error <span class="cov0" title="0">{
+        cfg, err := GetConfig()
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">found := false
+        newList := []string{}
+        for _, id := range cfg.DiscordMentionRoles </span><span class="cov0" title="0">{
+                if id != roleID </span><span class="cov0" title="0">{
+                        newList = append(newList, id)
+                }</span> else<span class="cov0" title="0"> {
+                        found = true
+                }</span>
+        }
+
+        <span class="cov0" title="0">if !found </span><span class="cov0" title="0">{
+                return fmt.Errorf("role ID %s not found in mention list", roleID)
+        }</span>
+
+        <span class="cov0" title="0">viper.Set("discord_mention_roles", newList)
+        return SaveConfig()</span>
+}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package daemon
+
+import (
+        "context"
+        "fmt"
+        "log"
+        "os"
+        "os/exec"
+        "sync"
+        "time"
+
+        "github.com/maintc/wipe-cli/internal/calendar"
+        "github.com/maintc/wipe-cli/internal/carbon"
+        "github.com/maintc/wipe-cli/internal/config"
+        "github.com/maintc/wipe-cli/internal/discord"
+        "github.com/maintc/wipe-cli/internal/executor"
+        "github.com/maintc/wipe-cli/internal/scheduler"
+        "github.com/maintc/wipe-cli/internal/steamcmd"
+)
+
+// Daemon represents the long-running service
+type Daemon struct {
+        config           *config.Config
+        scheduler        *scheduler.Scheduler
+        lastUpdate       time.Time
+        lastUpdateCheck  time.Time
+        mapGenMutex      sync.Mutex
+        mapGenInProgress bool
+}
+
+// New creates a new Daemon instance
+func New() *Daemon <span class="cov7" title="26">{
+        return &amp;Daemon{
+                lastUpdate:      time.Time{},
+                lastUpdateCheck: time.Time{},
+        }
+}</span>
+
+// Run starts the daemon's main loop
+func (d *Daemon) Run(ctx context.Context) error <span class="cov0" title="0">{
+        log.Println("Daemon running...")
+
+        // Load initial config
+        cfg, err := config.GetConfig()
+        if err != nil </span><span class="cov0" title="0">{
+                log.Printf("Error loading initial config: %v", err)
+                return err
+        }</span>
+        <span class="cov0" title="0">d.config = cfg
+
+        // Create scheduler
+        sched, err := scheduler.New(cfg.LookaheadHours, cfg.DiscordWebhook, cfg.EventDelay)
+        if err != nil </span><span class="cov0" title="0">{
+                log.Printf("Error creating scheduler: %v", err)
+                return err
+        }</span>
+        <span class="cov0" title="0">d.scheduler = sched
+
+        // Ensure scheduler is shut down on exit
+        defer func() </span><span class="cov0" title="0">{
+                if d.scheduler != nil </span><span class="cov0" title="0">{
+                        log.Println("Shutting down scheduler...")
+                        if err := d.scheduler.Shutdown(); err != nil </span><span class="cov0" title="0">{
+                                log.Printf("Error shutting down scheduler: %v", err)
+                        }</span>
+                }
+        }()
+
+        // Create pre-start hook script
+        <span class="cov0" title="0">if err := executor.EnsureHookScript(); err != nil </span><span class="cov0" title="0">{
+                log.Printf("Warning: Failed to create hook script: %v", err)
+        }</span>
+
+        // Create wipe management scripts (stop-servers.sh, start-servers.sh, generate-maps.sh)
+        <span class="cov0" title="0">if err := executor.EnsureWipeScripts(); err != nil </span><span class="cov0" title="0">{
+                log.Printf("Warning: Failed to create wipe scripts: %v", err)
+        }</span>
+
+        // Send startup notification
+        <span class="cov0" title="0">discord.SendInfo(cfg.DiscordWebhook, "Wipe Service Started",
+                fmt.Sprintf("Wipe daemon has started and is monitoring **%d** server(s)", len(cfg.Servers)))
+
+        // Ensure all servers are installed
+        if len(cfg.Servers) &gt; 0 </span><span class="cov0" title="0">{
+                log.Printf("Checking server installations...")
+                d.ensureServersInstalled()
+
+                log.Printf("Performing initial calendar update...")
+                d.updateCalendars()
+        }</span> else<span class="cov0" title="0"> {
+                log.Printf("No servers configured")
+        }</span>
+
+        // Ticker for reloading config (every 10 seconds)
+        <span class="cov0" title="0">configTicker := time.NewTicker(10 * time.Second)
+        defer configTicker.Stop()
+
+        // Ticker for checking updates (every 2 minutes)
+        updateCheckTicker := time.NewTicker(2 * time.Minute)
+        defer updateCheckTicker.Stop()
+
+        for </span><span class="cov0" title="0">{
+                select </span>{
+                case &lt;-ctx.Done():<span class="cov0" title="0">
+                        return nil</span>
+
+                case &lt;-updateCheckTicker.C:<span class="cov0" title="0">
+                        // Check for Rust updates
+                        d.checkForUpdates()</span>
+
+                case &lt;-configTicker.C:<span class="cov0" title="0">
+                        // Reload config
+                        cfg, err := config.GetConfig()
+                        if err != nil </span><span class="cov0" title="0">{
+                                log.Printf("Error loading config: %v", err)
+                                continue</span>
+                        }
+
+                        // Detect server changes (additions/removals)
+                        <span class="cov0" title="0">serversChanged := d.detectServerChanges(cfg)
+                        d.config = cfg
+
+                        // If servers changed, immediately update calendars
+                        if serversChanged </span><span class="cov0" title="0">{
+                                log.Printf("Server configuration changed, updating schedules...")
+                                d.updateCalendars()
+                        }</span> else<span class="cov0" title="0"> if d.shouldUpdateCalendars() </span><span class="cov0" title="0">{
+                                // Otherwise, check if it's time for periodic update
+                                d.updateCalendars()
+                        }</span>
+                }
+        }
+}
+
+// detectServerChanges checks if servers were added or removed
+func (d *Daemon) detectServerChanges(newConfig *config.Config) bool <span class="cov5" title="12">{
+        if d.config == nil </span><span class="cov1" title="1">{
+                return false
+        }</span>
+
+        // Build maps of server paths for comparison
+        <span class="cov5" title="11">oldServers := make(map[string]string)
+        newServers := make(map[string]string)
+
+        for _, s := range d.config.Servers </span><span class="cov9" title="113">{
+                oldServers[s.Path] = s.Name
+        }</span>
+
+        <span class="cov5" title="11">for _, s := range newConfig.Servers </span><span class="cov10" title="114">{
+                newServers[s.Path] = s.Name
+        }</span>
+
+        <span class="cov5" title="11">changed := false
+
+        // Check for removed servers
+        for path, name := range oldServers </span><span class="cov6" title="23">{
+                if _, exists := newServers[path]; !exists </span><span class="cov3" title="3">{
+                        log.Printf("Server removed: %s (%s)", name, path)
+                        discord.SendWarning(newConfig.DiscordWebhook, "Server Removed",
+                                fmt.Sprintf("Server **%s** has been removed from monitoring\n\nPath: `%s`", name, path))
+                        changed = true
+                }</span>
+        }
+
+        // Check for added servers
+        <span class="cov5" title="11">for path, name := range newServers </span><span class="cov6" title="23">{
+                if _, exists := oldServers[path]; !exists </span><span class="cov3" title="3">{
+                        log.Printf("Server added: %s (%s)", name, path)
+                        discord.SendSuccess(newConfig.DiscordWebhook, "Server Added",
+                                fmt.Sprintf("Server **%s** has been added to monitoring\n\nPath: `%s`", name, path))
+                        changed = true
+                }</span>
+        }
+
+        <span class="cov5" title="11">return changed</span>
+}
+
+// shouldUpdateCalendars checks if enough time has passed to update calendars
+func (d *Daemon) shouldUpdateCalendars() bool <span class="cov5" title="10">{
+        if d.config == nil </span><span class="cov1" title="1">{
+                return false
+        }</span>
+
+        <span class="cov5" title="9">if len(d.config.Servers) == 0 </span><span class="cov1" title="1">{
+                return false
+        }</span>
+
+        // Update if we've never updated, or if check_interval has passed
+        <span class="cov4" title="8">interval := time.Duration(d.config.CheckInterval) * time.Second
+        return d.lastUpdate.IsZero() || time.Since(d.lastUpdate) &gt;= interval</span>
+}
+
+// updateCalendars fetches and updates calendar events
+func (d *Daemon) updateCalendars() <span class="cov0" title="0">{
+        log.Printf("Updating calendars for %d server(s)...", len(d.config.Servers))
+
+        if d.scheduler == nil </span><span class="cov0" title="0">{
+                sched, err := scheduler.New(d.config.LookaheadHours, d.config.DiscordWebhook, d.config.EventDelay)
+                if err != nil </span><span class="cov0" title="0">{
+                        log.Printf("Error creating scheduler: %v", err)
+                        return
+                }</span>
+                <span class="cov0" title="0">d.scheduler = sched</span>
+        }
+
+        // Update scheduler even if no servers (clears all events)
+        <span class="cov0" title="0">if err := d.scheduler.UpdateEvents(d.config.Servers); err != nil </span><span class="cov0" title="0">{
+                log.Printf("Error updating events: %v", err)
+                return
+        }</span>
+
+        <span class="cov0" title="0">d.lastUpdate = time.Now()
+
+        if len(d.config.Servers) &gt; 0 </span><span class="cov0" title="0">{
+                log.Printf("Next calendar update in %d seconds", d.config.CheckInterval)
+        }</span> else<span class="cov0" title="0"> {
+                log.Printf("No servers configured - monitoring stopped")
+        }</span>
+
+        // Check if any maps need to be generated for upcoming wipes
+        <span class="cov0" title="0">go d.prepareWipeMaps()</span>
+}
+
+// ensureServersInstalled ensures all configured Rust branches and Carbon are installed
+func (d *Daemon) ensureServersInstalled() <span class="cov0" title="0">{
+        // Collect unique branches
+        branches := make(map[string]bool)
+        for _, server := range d.config.Servers </span><span class="cov0" title="0">{
+                if server.Branch != "" </span><span class="cov0" title="0">{
+                        branches[server.Branch] = true
+                }</span>
+        }
+
+        // Install each unique Rust branch
+        <span class="cov0" title="0">for branch := range branches </span><span class="cov0" title="0">{
+                if err := steamcmd.EnsureRustBranchInstalled(branch, d.config.DiscordWebhook); err != nil </span><span class="cov0" title="0">{
+                        log.Printf("Error installing Rust branch '%s': %v", branch, err)
+                }</span>
+        }
+
+        // Install Carbon for each branch
+        <span class="cov0" title="0">for branch := range branches </span><span class="cov0" title="0">{
+                if err := carbon.EnsureCarbonInstalled(branch, d.config.DiscordWebhook); err != nil </span><span class="cov0" title="0">{
+                        log.Printf("Error installing Carbon for branch '%s': %v", branch, err)
+                }</span>
+        }
+}
+
+// checkForUpdates checks all configured branches for available updates
+func (d *Daemon) checkForUpdates() <span class="cov0" title="0">{
+        if d.config == nil </span><span class="cov0" title="0">{
+                return
+        }</span>
+
+        // Collect unique branches
+        <span class="cov0" title="0">branches := make(map[string]bool)
+        for _, server := range d.config.Servers </span><span class="cov0" title="0">{
+                if server.Branch != "" </span><span class="cov0" title="0">{
+                        branches[server.Branch] = true
+                }</span>
+        }
+
+        <span class="cov0" title="0">if len(branches) == 0 </span><span class="cov0" title="0">{
+                return
+        }</span>
+
+        <span class="cov0" title="0">log.Printf("Checking for Rust updates for %d branch(es)...", len(branches))
+
+        // Check each branch for Rust updates
+        for branch := range branches </span><span class="cov0" title="0">{
+                hasUpdate, buildID, err := steamcmd.CheckForUpdates(branch, d.config.DiscordWebhook)
+                if err != nil </span><span class="cov0" title="0">{
+                        log.Printf("Error checking Rust updates for branch '%s': %v", branch, err)
+                        continue</span>
+                }
+
+                <span class="cov0" title="0">if hasUpdate </span><span class="cov0" title="0">{
+                        log.Printf("Rust update detected for branch '%s', new build ID: %s", branch, buildID)
+                        // Install the update
+                        log.Printf("Installing Rust update for branch '%s'...", branch)
+                        if err := steamcmd.InstallRustBranch(branch, d.config.DiscordWebhook); err != nil </span><span class="cov0" title="0">{
+                                log.Printf("Error installing Rust update for branch '%s': %v", branch, err)
+                        }</span> else<span class="cov0" title="0"> {
+                                log.Printf("Successfully updated Rust branch '%s' to build %s", branch, buildID)
+                        }</span>
+                } else<span class="cov0" title="0"> {
+                        log.Printf("Rust branch '%s' is up to date (build: %s)", branch, buildID)
+                }</span>
+        }
+
+        // Check each branch for Carbon updates
+        <span class="cov0" title="0">log.Printf("Checking for Carbon updates for %d branch(es)...", len(branches))
+        for branch := range branches </span><span class="cov0" title="0">{
+                hasUpdate, version, err := carbon.CheckForCarbonUpdates(branch, d.config.DiscordWebhook)
+                if err != nil </span><span class="cov0" title="0">{
+                        log.Printf("Error checking Carbon updates for branch '%s': %v", branch, err)
+                        continue</span>
+                }
+
+                <span class="cov0" title="0">if hasUpdate </span><span class="cov0" title="0">{
+                        log.Printf("Carbon update detected for branch '%s', new version: %s", branch, version)
+                        // Install the update
+                        log.Printf("Installing Carbon update for branch '%s'...", branch)
+                        if err := carbon.InstallCarbon(branch, d.config.DiscordWebhook); err != nil </span><span class="cov0" title="0">{
+                                log.Printf("Error installing Carbon update for branch '%s': %v", branch, err)
+                        }</span> else<span class="cov0" title="0"> {
+                                log.Printf("Successfully updated Carbon for branch '%s' to version %s", branch, version)
+                        }</span>
+                } else<span class="cov0" title="0"> if version != "" </span><span class="cov0" title="0">{
+                        log.Printf("Carbon for branch '%s' is up to date (version: %s)", branch, version)
+                }</span>
+        }
+
+        <span class="cov0" title="0">d.lastUpdateCheck = time.Now()</span>
+}
+
+// prepareWipeMaps checks for upcoming wipe events and calls generate-maps.sh if needed
+func (d *Daemon) prepareWipeMaps() <span class="cov0" title="0">{
+        if d.config.MapGenerationHours == 0 || len(d.config.Servers) == 0 </span><span class="cov0" title="0">{
+                return
+        }</span>
+
+        // Check if map generation is already in progress
+        <span class="cov0" title="0">d.mapGenMutex.Lock()
+        if d.mapGenInProgress </span><span class="cov0" title="0">{
+                d.mapGenMutex.Unlock()
+                log.Printf("Map generation already in progress, skipping")
+                return
+        }</span>
+        <span class="cov0" title="0">d.mapGenInProgress = true
+        d.mapGenMutex.Unlock()
+
+        // Ensure we mark as complete when done
+        defer func() </span><span class="cov0" title="0">{
+                d.mapGenMutex.Lock()
+                d.mapGenInProgress = false
+                d.mapGenMutex.Unlock()
+        }</span>()
+
+        // Get all scheduled events from the scheduler
+        <span class="cov0" title="0">events := d.scheduler.GetEvents()
+
+        // Build a map of servers with upcoming wipe events within the generation window
+        wipeWindow := time.Duration(d.config.MapGenerationHours) * time.Hour
+        serversNeedingMaps := make(map[string]bool)
+
+        for _, event := range events </span><span class="cov0" title="0">{
+                // Only process WIPE events
+                if event.Event.Type != calendar.EventTypeWipe </span><span class="cov0" title="0">{
+                        continue</span>
+                }
+
+                // Check if event is within the map generation window
+                <span class="cov0" title="0">timeUntilWipe := time.Until(event.Scheduled)
+                if timeUntilWipe &gt; 0 &amp;&amp; timeUntilWipe &lt;= wipeWindow </span><span class="cov0" title="0">{
+                        serversNeedingMaps[event.Server.Name] = true
+                }</span>
+        }
+
+        // No wipes in the window? Nothing to do
+        <span class="cov0" title="0">if len(serversNeedingMaps) == 0 </span><span class="cov0" title="0">{
+                return
+        }</span>
+
+        // Collect server paths that need maps and have generate_map enabled
+        <span class="cov0" title="0">var serverPathsToGenerate []string
+        for _, server := range d.config.Servers </span><span class="cov0" title="0">{
+                if !serversNeedingMaps[server.Name] </span><span class="cov0" title="0">{
+                        continue</span> // No wipe scheduled for this server
+                }
+
+                <span class="cov0" title="0">if !server.GenerateMap </span><span class="cov0" title="0">{
+                        continue</span> // Server doesn't want map generation
+                }
+
+                <span class="cov0" title="0">serverPathsToGenerate = append(serverPathsToGenerate, server.Path)</span>
+        }
+
+        // Call generate-maps.sh script if there are servers needing map generation
+        <span class="cov0" title="0">if len(serverPathsToGenerate) &gt; 0 </span><span class="cov0" title="0">{
+                log.Printf("Calling generate-maps.sh for %d server(s)...", len(serverPathsToGenerate))
+                if err := d.callGenerateMapsScript(serverPathsToGenerate); err != nil </span><span class="cov0" title="0">{
+                        log.Printf("Error calling generate-maps.sh: %v", err)
+                        discord.SendError(d.config.DiscordWebhook, "Map Generation Failed",
+                                fmt.Sprintf("Failed to generate maps: %v", err))
+                }</span>
+        }
+}
+
+// callGenerateMapsScript calls generate-maps.sh with server paths
+func (d *Daemon) callGenerateMapsScript(serverPaths []string) error <span class="cov0" title="0">{
+        // Check if script exists
+        if _, err := os.Stat(executor.GenerateMapsScriptPath); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("generate-maps.sh not found at %s", executor.GenerateMapsScriptPath)
+        }</span>
+
+        <span class="cov0" title="0">cmd := exec.Command(executor.GenerateMapsScriptPath, serverPaths...)
+        cmd.Stdout = log.Writer()
+        cmd.Stderr = log.Writer()
+
+        if err := cmd.Run(); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("script failed: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">package discord
+
+import (
+        "bytes"
+        "encoding/json"
+        "fmt"
+        "log"
+        "net/http"
+        "os"
+        "time"
+
+        "github.com/maintc/wipe-cli/internal/config"
+)
+
+// Color constants for embed colors
+const (
+        ColorSuccess = 0x00ff00 // Green
+        ColorInfo    = 0x0099ff // Blue
+        ColorWarning = 0xff9900 // Orange
+        ColorError   = 0xff0000 // Red
+)
+
+// EmbedField represents a field in a Discord embed
+type EmbedField struct {
+        Name   string `json:"name"`
+        Value  string `json:"value"`
+        Inline bool   `json:"inline,omitempty"`
+}
+
+// Embed represents a Discord embed
+type Embed struct {
+        Title       string       `json:"title,omitempty"`
+        Description string       `json:"description,omitempty"`
+        Color       int          `json:"color,omitempty"`
+        Timestamp   string       `json:"timestamp,omitempty"`
+        Fields      []EmbedField `json:"fields,omitempty"`
+        Image       *EmbedImage  `json:"image,omitempty"`
+        Thumbnail   *EmbedImage  `json:"thumbnail,omitempty"`
+        Footer      *EmbedFooter `json:"footer,omitempty"`
+}
+
+// EmbedImage represents an image in a Discord embed
+type EmbedImage struct {
+        URL string `json:"url"`
+}
+
+// EmbedFooter represents a footer in a Discord embed
+type EmbedFooter struct {
+        Text    string `json:"text"`
+        IconURL string `json:"icon_url,omitempty"`
+}
+
+// WebhookPayload represents the Discord webhook payload
+type WebhookPayload struct {
+        Content string  `json:"content,omitempty"`
+        Embeds  []Embed `json:"embeds,omitempty"`
+}
+
+// GetHostname returns the system hostname
+func GetHostname() string <span class="cov8" title="1">{
+        hostname, err := os.Hostname()
+        if err != nil </span><span class="cov0" title="0">{
+                return "unknown"
+        }</span>
+        <span class="cov8" title="1">return hostname</span>
+}
+
+// SendNotification sends a Discord notification with an embed
+func SendNotification(webhookURL, title, description string, color int) error <span class="cov8" title="1">{
+        if webhookURL == "" </span><span class="cov8" title="1">{
+                // Webhook not configured, skip silently
+                return nil
+        }</span>
+
+        <span class="cov0" title="0">hostname := GetHostname()
+
+        // Load config to get mention IDs
+        cfg, err := config.GetConfig()
+        if err == nil </span><span class="cov0" title="0">{
+                // Build mention string inline if mentions are configured
+                userIDs := cfg.DiscordMentionUsers
+                roleIDs := cfg.DiscordMentionRoles
+
+                if len(userIDs) &gt; 0 || len(roleIDs) &gt; 0 </span><span class="cov0" title="0">{
+                        mentions := []string{}
+                        for _, roleID := range roleIDs </span><span class="cov0" title="0">{
+                                mentions = append(mentions, fmt.Sprintf("&lt;@&amp;%s&gt;", roleID))
+                        }</span>
+                        <span class="cov0" title="0">for _, userID := range userIDs </span><span class="cov0" title="0">{
+                                mentions = append(mentions, fmt.Sprintf("&lt;@%s&gt;", userID))
+                        }</span>
+
+                        <span class="cov0" title="0">if len(mentions) &gt; 0 </span><span class="cov0" title="0">{
+                                mentionStr := "cc " + mentions[0]
+                                for i := 1; i &lt; len(mentions); i++ </span><span class="cov0" title="0">{
+                                        mentionStr += " " + mentions[i]
+                                }</span>
+                                <span class="cov0" title="0">description = mentionStr + "\n\n" + description</span>
+                        }
+                }
+        }
+
+        <span class="cov0" title="0">embed := Embed{
+                Title:       title,
+                Description: description,
+                Color:       color,
+                Timestamp:   time.Now().Format(time.RFC3339),
+                Fields: []EmbedField{
+                        {
+                                Name:   "Hostname",
+                                Value:  hostname,
+                                Inline: true,
+                        },
+                },
+        }
+
+        payload := WebhookPayload{
+                Embeds: []Embed{embed},
+        }
+
+        jsonData, err := json.Marshal(payload)
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to marshal webhook payload: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">resp, err := http.Post(webhookURL, "application/json", bytes.NewBuffer(jsonData))
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to send webhook: %w", err)
+        }</span>
+        <span class="cov0" title="0">defer resp.Body.Close()
+
+        if resp.StatusCode &lt; 200 || resp.StatusCode &gt;= 300 </span><span class="cov0" title="0">{
+                return fmt.Errorf("webhook returned status %d", resp.StatusCode)
+        }</span>
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+// SendSuccess sends a success notification (green)
+func SendSuccess(webhookURL, title, description string) <span class="cov0" title="0">{
+        if err := SendNotification(webhookURL, title, description, ColorSuccess); err != nil </span><span class="cov0" title="0">{
+                log.Printf("Failed to send Discord success notification: %v", err)
+        }</span>
+}
+
+// SendInfo sends an info notification (blue)
+func SendInfo(webhookURL, title, description string) <span class="cov0" title="0">{
+        if err := SendNotification(webhookURL, title, description, ColorInfo); err != nil </span><span class="cov0" title="0">{
+                log.Printf("Failed to send Discord info notification: %v", err)
+        }</span>
+}
+
+// SendWarning sends a warning notification (orange)
+func SendWarning(webhookURL, title, description string) <span class="cov0" title="0">{
+        if err := SendNotification(webhookURL, title, description, ColorWarning); err != nil </span><span class="cov0" title="0">{
+                log.Printf("Failed to send Discord warning notification: %v", err)
+        }</span>
+}
+
+// SendError sends an error notification (red)
+func SendError(webhookURL, title, description string) <span class="cov0" title="0">{
+        if err := SendNotification(webhookURL, title, description, ColorError); err != nil </span><span class="cov0" title="0">{
+                log.Printf("Failed to send Discord error notification: %v", err)
+        }</span>
+}
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">package executor
+
+import (
+        "fmt"
+        "log"
+        "os"
+        "os/exec"
+        "path/filepath"
+        "strings"
+        "sync"
+        "time"
+
+        "github.com/maintc/wipe-cli/internal/carbon"
+        "github.com/maintc/wipe-cli/internal/config"
+        "github.com/maintc/wipe-cli/internal/discord"
+        "github.com/maintc/wipe-cli/internal/steamcmd"
+)
+
+var (
+        HookScriptPath         = "/opt/wiped/pre-start-hook.sh"
+        StopServersScriptPath  = "/opt/wiped/stop-servers.sh"
+        StartServersScriptPath = "/opt/wiped/start-servers.sh"
+        GenerateMapsScriptPath = "/opt/wiped/generate-maps.sh"
+)
+
+// EnsureHookScript creates the pre-start hook script if it doesn't exist
+func EnsureHookScript() error <span class="cov3" title="2">{
+        hookDir := filepath.Dir(HookScriptPath)
+        if err := os.MkdirAll(hookDir, 0755); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to create hook directory: %w", err)
+        }</span>
+
+        // Check if script already exists
+        <span class="cov3" title="2">if _, err := os.Stat(HookScriptPath); err == nil </span><span class="cov1" title="1">{
+                return nil
+        }</span>
+
+        <span class="cov1" title="1">content := `#!/bin/bash
+# Pre-start Hook Script
+# 
+# This script is executed once after all servers have been synced
+# but before any servers are started back up.
+#
+# Arguments passed to this script:
+#   $@ - Space-separated list of server paths involved in this event
+#
+# Example:
+#   /var/www/servers/us-weekly /var/www/servers/eu-monthly
+#
+# You can add any custom logic here that should run before servers start.
+# For example: clearing caches, updating plugins, sending notifications, etc.
+
+SERVER_PATHS="$@"
+
+echo "Pre-start hook executed for servers: $SERVER_PATHS"
+
+# Add your custom logic below this line
+# ...
+`
+
+        if err := os.WriteFile(HookScriptPath, []byte(content), 0755); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to write hook script: %w", err)
+        }</span>
+
+        <span class="cov1" title="1">log.Printf("Created pre-start hook script at %s", HookScriptPath)
+        return nil</span>
+}
+
+// EnsureWipeScripts creates the wipe management scripts if they don't exist
+func EnsureWipeScripts() error <span class="cov0" title="0">{
+        scriptsDir := filepath.Dir(StopServersScriptPath)
+        if err := os.MkdirAll(scriptsDir, 0755); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to create scripts directory: %w", err)
+        }</span>
+
+        // Ensure stop-servers.sh
+        <span class="cov0" title="0">if err := ensureStopServersScript(); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        // Ensure start-servers.sh
+        <span class="cov0" title="0">if err := ensureStartServersScript(); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        // Ensure generate-maps.sh
+        <span class="cov0" title="0">if err := ensureGenerateMapsScript(); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+func ensureStopServersScript() error <span class="cov0" title="0">{
+        // Check if script already exists
+        if _, err := os.Stat(StopServersScriptPath); err == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+
+        <span class="cov0" title="0">content := `#!/bin/bash
+# Stop Servers Script
+#
+# This script is called to stop Rust servers before performing updates/wipes.
+#
+# Arguments passed to this script:
+#   $@ - Space-separated list of server paths
+#
+# Example:
+#   /var/www/servers/us-weekly /var/www/servers/eu-monthly
+#
+# Customize this script to match your server management approach.
+
+SERVER_PATHS="$@"
+
+echo "Stopping servers for paths: $SERVER_PATHS"
+
+for SERVER_PATH in $SERVER_PATHS; do
+    # Extract server identity from path (e.g., us-weekly from /var/www/servers/us-weekly)
+    IDENTITY=$(basename "$SERVER_PATH")
+    
+    echo "Stopping server: $IDENTITY (path: $SERVER_PATH)"
+    
+    # Add your server stop logic here
+    # Examples:
+    #   - systemctl stop rs-${IDENTITY}
+    #   - docker stop ${IDENTITY}
+    #   - kill $(cat ${SERVER_PATH}/server.pid)
+    #   - your custom stop command
+done
+
+echo "✓ All servers stopped"
+`
+
+        if err := os.WriteFile(StopServersScriptPath, []byte(content), 0755); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to write stop-servers script: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">log.Printf("Created stop-servers script at %s", StopServersScriptPath)
+        return nil</span>
+}
+
+func ensureStartServersScript() error <span class="cov0" title="0">{
+        // Check if script already exists
+        if _, err := os.Stat(StartServersScriptPath); err == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+
+        <span class="cov0" title="0">content := `#!/bin/bash
+# Start Servers Script
+#
+# This script is called to start Rust servers after performing updates/wipes.
+#
+# Arguments passed to this script:
+#   $@ - Space-separated list of server paths
+#
+# Example:
+#   /var/www/servers/us-weekly /var/www/servers/eu-monthly
+#
+# Customize this script to match your server management approach.
+
+SERVER_PATHS="$@"
+
+echo "Starting servers for paths: $SERVER_PATHS"
+
+for SERVER_PATH in $SERVER_PATHS; do
+    # Extract server identity from path (e.g., us-weekly from /var/www/servers/us-weekly)
+    IDENTITY=$(basename "$SERVER_PATH")
+    
+    echo "Starting server: $IDENTITY (path: $SERVER_PATH)"
+    
+    # Add your server start logic here
+    # Examples:
+    #   - systemctl start rs-${IDENTITY}
+    #   - docker start ${IDENTITY}
+    #   - ${SERVER_PATH}/start.sh
+    #   - your custom start command
+done
+
+echo "✓ All servers started"
+`
+
+        if err := os.WriteFile(StartServersScriptPath, []byte(content), 0755); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to write start-servers script: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">log.Printf("Created start-servers script at %s", StartServersScriptPath)
+        return nil</span>
+}
+
+func ensureGenerateMapsScript() error <span class="cov0" title="0">{
+        // Check if script already exists
+        if _, err := os.Stat(GenerateMapsScriptPath); err == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+
+        <span class="cov0" title="0">content := `#!/bin/bash
+# Generate Maps Script
+#
+# This script is called to prepare maps for Rust servers before wipes.
+# It runs 22 hours before a wipe event (configurable via map_generation_hours).
+#
+# Arguments passed to this script:
+#   $@ - Space-separated list of server paths that need maps prepared
+#
+# Example:
+#   /var/www/servers/us-weekly /var/www/servers/eu-monthly
+#
+# YOUR RESPONSIBILITIES:
+#   1. Pick or generate a map (seed/size, custom map, etc.)
+#   2. Update the server's server.cfg file with map settings:
+#      - server.seed and server.size (for procedural maps)
+#      - OR server.levelurl (for custom map providers)
+#   3. Handle any map-related files as needed
+#   4. Clean up any temporary files after the wipe completes
+#   5. Exit with non-zero status on failure
+#
+# NOTE: This script is called BEFORE the wipe. The actual wipe process will:
+#   - Stop servers
+#   - Sync Rust/Carbon
+#   - Delete map/save files
+#   - Run pre-start-hook.sh
+#   - Start servers
+#
+# You are responsible for updating server.cfg BEFORE the wipe or in pre-start-hook.sh
+
+SERVER_PATHS="$@"
+
+echo "Map preparation requested for paths: $SERVER_PATHS"
+
+for SERVER_PATH in $SERVER_PATHS; do
+    # Extract server identity from path (e.g., us-weekly from /var/www/servers/us-weekly)
+    IDENTITY=$(basename "$SERVER_PATH")
+    
+    echo "Preparing map for: $IDENTITY (path: $SERVER_PATH)"
+    
+    # Add your map preparation logic here
+    # Examples:
+    #
+    # Option 1: Pick random seed/size and update server.cfg
+    #   SEED=$RANDOM
+    #   SIZE=4250
+    #   echo "server.seed \"$SEED\"" &gt;&gt; ${SERVER_PATH}/server/${IDENTITY}/cfg/server.cfg
+    #   echo "server.size $SIZE" &gt;&gt; ${SERVER_PATH}/server/${IDENTITY}/cfg/server.cfg
+    #
+    # Option 2: Generate with a custom map generator and update server.cfg
+    #   /usr/local/bin/map-generator --seed $SEED --size $SIZE --output ${SERVER_PATH}/maps
+    #   LEVELURL=$(cat ${SERVER_PATH}/maps/level_url.txt)
+    #   echo "server.levelurl \"$LEVELURL\"" &gt;&gt; ${SERVER_PATH}/server/${IDENTITY}/cfg/server.cfg
+    #
+    # Option 3: Do nothing, let server use default map
+    #   echo "Using default map for $IDENTITY"
+done
+
+echo "✓ Map preparation complete"
+`
+
+        if err := os.WriteFile(GenerateMapsScriptPath, []byte(content), 0755); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to write generate-maps script: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">log.Printf("Created generate-maps script at %s", GenerateMapsScriptPath)
+        return nil</span>
+}
+
+// ExecuteEventBatch processes multiple servers together (mix of restarts and wipes)
+func ExecuteEventBatch(servers []config.Server, wipeServers map[string]bool, webhookURL string, eventDelay int) error <span class="cov1" title="1">{
+        wipeCount := len(wipeServers)
+        restartCount := len(servers) - wipeCount
+
+        log.Printf("Executing batch event for %d server(s): %d restart(s), %d wipe(s)", len(servers), restartCount, wipeCount)
+
+        // Wait for configured delay
+        if eventDelay &gt; 0 </span><span class="cov0" title="0">{
+                log.Printf("Waiting %d seconds before executing...", eventDelay)
+                time.Sleep(time.Duration(eventDelay) * time.Second)
+        }</span>
+
+        // Send Discord notification: Starting
+        <span class="cov1" title="1">serverNames := make([]string, len(servers))
+        for i, s := range servers </span><span class="cov3" title="2">{
+                serverNames[i] = s.Name
+        }</span>
+        <span class="cov1" title="1">discord.SendInfo(webhookURL, "Batch Event Starting",
+                fmt.Sprintf("Starting batch event for **%d** server(s):\n• %s\n\n**%d restart(s), %d wipe(s)**",
+                        len(servers), strings.Join(serverNames, "\n• "), restartCount, wipeCount))
+
+        // Step 1: Stop all servers at once
+        serverPaths := make([]string, len(servers))
+        for i, s := range servers </span><span class="cov3" title="2">{
+                serverPaths[i] = s.Path
+        }</span>
+
+        <span class="cov1" title="1">log.Printf("Stopping %d server(s)...", len(servers))
+        if err := stopServers(serverPaths); err != nil </span><span class="cov0" title="0">{
+                errMsg := fmt.Sprintf("Failed to stop servers: %v", err)
+                log.Printf("Error: %s", errMsg)
+                discord.SendError(webhookURL, "Batch Event Failed", errMsg)
+                return fmt.Errorf("%s", errMsg)
+        }</span>
+
+        // Step 2: Update Rust and Carbon for all servers (in parallel)
+        <span class="cov1" title="1">log.Printf("Updating Rust and Carbon on servers...")
+        if err := SyncServers(servers); err != nil </span><span class="cov1" title="1">{
+                errMsg := fmt.Sprintf("Failed to update servers: %v", err)
+                log.Printf("Error: %s", errMsg)
+                discord.SendError(webhookURL, "Batch Event Failed", errMsg)
+                return fmt.Errorf("%s", errMsg)
+        }</span>
+
+        // Step 3: Wipe data for wipe-servers only
+        <span class="cov0" title="0">if len(wipeServers) &gt; 0 </span><span class="cov0" title="0">{
+                log.Printf("Performing wipe cleanup for %d server(s)...", len(wipeServers))
+                for _, server := range servers </span><span class="cov0" title="0">{
+                        if wipeServers[server.Path] </span><span class="cov0" title="0">{
+                                log.Printf("  Wiping data for %s", server.Name)
+                                if err := wipeServerData(server); err != nil </span><span class="cov0" title="0">{
+                                        errMsg := fmt.Sprintf("Failed to wipe data for server %s: %v", server.Name, err)
+                                        log.Printf("Error: %s", errMsg)
+                                        discord.SendError(webhookURL, "Batch Event Failed", errMsg)
+                                        return fmt.Errorf("%s", errMsg)
+                                }</span>
+                        }
+                }
+        }
+
+        // Step 4: Run pre-start hook once with all server paths
+        <span class="cov0" title="0">if err := runPreStartHook(serverPaths); err != nil </span><span class="cov0" title="0">{
+                log.Printf("Warning: Pre-start hook failed: %v", err)
+                // Don't fail the entire operation if hook fails
+        }</span>
+
+        // Step 5: Start all servers at once
+        <span class="cov0" title="0">log.Printf("Starting %d server(s)...", len(servers))
+        if err := startServers(serverPaths); err != nil </span><span class="cov0" title="0">{
+                errMsg := fmt.Sprintf("Failed to start servers: %v", err)
+                log.Printf("Error: %s", errMsg)
+                discord.SendError(webhookURL, "Batch Event Failed", errMsg)
+                return fmt.Errorf("%s", errMsg)
+        }</span>
+
+        // Success notification
+        <span class="cov0" title="0">discord.SendSuccess(webhookURL, "Batch Event Complete",
+                fmt.Sprintf("Successfully completed batch event for **%d** server(s):\n• %s\n\n**%d restart(s), %d wipe(s)**",
+                        len(servers), strings.Join(serverNames, "\n• "), restartCount, wipeCount))
+
+        log.Printf("✓ Batch event completed successfully")
+        return nil</span>
+}
+
+// stopServers stops servers via stop-servers.sh
+func stopServers(serverPaths []string) error <span class="cov1" title="1">{
+        // Check if script exists
+        if _, err := os.Stat(StopServersScriptPath); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("stop-servers.sh not found at %s", StopServersScriptPath)
+        }</span>
+
+        <span class="cov1" title="1">cmd := exec.Command(StopServersScriptPath, serverPaths...)
+        cmd.Stdout = log.Writer()
+        cmd.Stderr = log.Writer()
+
+        if err := cmd.Run(); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("stop script failed: %w", err)
+        }</span>
+
+        <span class="cov1" title="1">return nil</span>
+}
+
+// startServers starts servers via start-servers.sh
+func startServers(serverPaths []string) error <span class="cov0" title="0">{
+        // Check if script exists
+        if _, err := os.Stat(StartServersScriptPath); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("start-servers.sh not found at %s", StartServersScriptPath)
+        }</span>
+
+        <span class="cov0" title="0">cmd := exec.Command(StartServersScriptPath, serverPaths...)
+        cmd.Stdout = log.Writer()
+        cmd.Stderr = log.Writer()
+
+        if err := cmd.Run(); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("start script failed: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+// SyncServers updates Rust and Carbon installations on multiple servers in parallel
+func SyncServers(servers []config.Server) error <span class="cov3" title="2">{
+        type result struct {
+                server config.Server
+                err    error
+        }
+
+        results := make(chan result, len(servers))
+        var wg sync.WaitGroup
+
+        // Launch parallel sync operations
+        for _, server := range servers </span><span class="cov5" title="5">{
+                wg.Add(1)
+                go func(s config.Server) </span><span class="cov5" title="5">{
+                        defer wg.Done()
+                        err := syncServer(s)
+                        results &lt;- result{server: s, err: err}
+                }</span>(server)
+        }
+
+        // Wait for all syncs to complete
+        <span class="cov3" title="2">go func() </span><span class="cov3" title="2">{
+                wg.Wait()
+                close(results)
+        }</span>()
+
+        // Collect results and check for errors
+        <span class="cov3" title="2">var errors []string
+        for res := range results </span><span class="cov5" title="5">{
+                if res.err != nil </span><span class="cov5" title="5">{
+                        errors = append(errors, fmt.Sprintf("%s: %v", res.server.Name, res.err))
+                }</span>
+        }
+
+        <span class="cov3" title="2">if len(errors) &gt; 0 </span><span class="cov3" title="2">{
+                return fmt.Errorf("failed to update servers:\n  - %s", strings.Join(errors, "\n  - "))
+        }</span>
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+// syncServer updates Rust and Carbon installations on the server
+func syncServer(server config.Server) error <span class="cov5" title="5">{
+        log.Printf("Updating server: %s", server.Name)
+
+        // Acquire READ locks for this branch to prevent reading during install/update
+        // These will block if InstallRustBranch/InstallCarbon are currently running
+        branch := server.Branch
+        if branch == "" </span><span class="cov0" title="0">{
+                branch = "main"
+        }</span>
+
+        <span class="cov5" title="5">rustUnlock := steamcmd.AcquireReadLock(branch)
+        defer rustUnlock()
+
+        carbonUnlock := carbon.AcquireReadLock(branch)
+        defer carbonUnlock()
+
+        // Determine source paths based on branch
+        rustSource := filepath.Join("/opt/rust", branch)
+        carbonSource := filepath.Join("/opt/carbon", branch)
+
+        // Update Rust
+        log.Printf("  Updating Rust from %s to %s", rustSource, server.Path)
+
+        // Remove old Rust files first
+        rustCleanupDirs := []string{
+                filepath.Join(server.Path, "RustDedicated_Data"),
+                filepath.Join(server.Path, "Bundles"),
+                filepath.Join(server.Path, "steamapps"),
+                filepath.Join(server.Path, "steamcmd"),
+        }
+        for _, dir := range rustCleanupDirs </span><span class="cov10" title="20">{
+                if err := os.RemoveAll(dir); err != nil </span><span class="cov0" title="0">{
+                        log.Printf("  Warning: Failed to remove %s: %v", dir, err)
+                }</span>
+        }
+
+        // Rsync Rust (safe mode: uses temp files for atomic updates)
+        <span class="cov5" title="5">rsyncCmd := exec.Command("rsync", "-a", fmt.Sprintf("%s/", rustSource), fmt.Sprintf("%s/", server.Path))
+        output, err := rsyncCmd.CombinedOutput()
+        if err != nil </span><span class="cov5" title="5">{
+                return fmt.Errorf("rust rsync failed: %w\nOutput: %s", err, output)
+        }</span>
+
+        // Update Carbon
+        <span class="cov0" title="0">log.Printf("  Updating Carbon from %s to %s", carbonSource, server.Path)
+
+        // Remove old Carbon files first
+        carbonCleanupDirs := []string{
+                filepath.Join(server.Path, "carbon", "native"),
+                filepath.Join(server.Path, "carbon", "managed"),
+                filepath.Join(server.Path, "carbon", "tools"),
+        }
+        for _, dir := range carbonCleanupDirs </span><span class="cov0" title="0">{
+                if err := os.RemoveAll(dir); err != nil </span><span class="cov0" title="0">{
+                        log.Printf("  Warning: Failed to remove %s: %v", dir, err)
+                }</span>
+        }
+
+        // Rsync Carbon (safe mode: uses temp files for atomic updates)
+        <span class="cov0" title="0">rsyncCmd = exec.Command("rsync", "-a", fmt.Sprintf("%s/", carbonSource), fmt.Sprintf("%s/", server.Path))
+        output, err = rsyncCmd.CombinedOutput()
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("carbon rsync failed: %w\nOutput: %s", err, output)
+        }</span>
+
+        <span class="cov0" title="0">log.Printf("  ✓ Updated %s", server.Name)
+        return nil</span>
+}
+
+// wipeServerData deletes map/save files for a wipe event
+func wipeServerData(server config.Server) error <span class="cov4" title="3">{
+        log.Printf("Wiping data for server: %s", server.Name)
+
+        // Extract server identity from path (last component)
+        identity := filepath.Base(server.Path)
+        serverDataPath := filepath.Join(server.Path, "server", identity)
+
+        log.Printf("  Server data path: %s", serverDataPath)
+
+        // Patterns to delete
+        patterns := []string{
+                "*.map",
+                "*.sav*",
+                "player.states.*.db*",
+                "sv.files.*.db*",
+        }
+
+        // Conditionally add blueprints
+        if server.WipeBlueprints </span><span class="cov1" title="1">{
+                log.Printf("  Including blueprints in wipe")
+                patterns = append(patterns, "player.blueprints.*")
+        }</span>
+
+        // Delete matching files
+        <span class="cov4" title="3">for _, pattern := range patterns </span><span class="cov8" title="13">{
+                matches, err := filepath.Glob(filepath.Join(serverDataPath, pattern))
+                if err != nil </span><span class="cov0" title="0">{
+                        log.Printf("  Warning: Failed to glob pattern %s: %v", pattern, err)
+                        continue</span>
+                }
+
+                <span class="cov8" title="13">for _, match := range matches </span><span class="cov7" title="8">{
+                        log.Printf("  Deleting: %s", match)
+                        if err := os.Remove(match); err != nil </span><span class="cov0" title="0">{
+                                log.Printf("  Warning: Failed to delete %s: %v", match, err)
+                        }</span>
+                }
+        }
+
+        <span class="cov4" title="3">log.Printf("  ✓ Wiped data for %s", server.Name)
+        return nil</span>
+}
+
+// runPreStartHook executes the pre-start hook script with server paths as arguments
+func runPreStartHook(serverPaths []string) error <span class="cov0" title="0">{
+        log.Printf("Running pre-start hook: %s", HookScriptPath)
+
+        cmd := exec.Command(HookScriptPath, serverPaths...)
+        cmd.Stdout = log.Writer()
+        cmd.Stderr = log.Writer()
+
+        if err := cmd.Run(); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("hook script failed: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file6" style="display: none">package scheduler
+
+import (
+        "fmt"
+        "log"
+        "sort"
+        "strings"
+        "sync"
+        "time"
+
+        "github.com/go-co-op/gocron/v2"
+        "github.com/google/uuid"
+        "github.com/maintc/wipe-cli/internal/calendar"
+        "github.com/maintc/wipe-cli/internal/config"
+        "github.com/maintc/wipe-cli/internal/discord"
+        "github.com/maintc/wipe-cli/internal/executor"
+)
+
+// ScheduledEvent represents an event with server context
+type ScheduledEvent struct {
+        Server    config.Server
+        Event     calendar.Event
+        Scheduled time.Time
+}
+
+// Scheduler manages scheduled events using gocron
+type Scheduler struct {
+        gocron         gocron.Scheduler
+        events         []ScheduledEvent
+        lookaheadHours int
+        webhookURL     string
+        eventDelay     int
+        scheduledJobs  map[string]uuid.UUID        // Track gocron job IDs by time key
+        jobEvents      map[string][]ScheduledEvent // Mutable event list per job (updated on calendar refresh)
+        executingJobs  map[string]bool             // Track which jobs are currently executing (by timeKey)
+        mutex          sync.Mutex
+}
+
+// New creates a new Scheduler
+func New(lookaheadHours int, webhookURL string, eventDelay int) (*Scheduler, error) <span class="cov6" title="22">{
+        gocronScheduler, err := gocron.NewScheduler()
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to create gocron scheduler: %w", err)
+        }</span>
+
+        <span class="cov6" title="22">s := &amp;Scheduler{
+                gocron:         gocronScheduler,
+                events:         make([]ScheduledEvent, 0),
+                lookaheadHours: lookaheadHours,
+                webhookURL:     webhookURL,
+                eventDelay:     eventDelay,
+                scheduledJobs:  make(map[string]uuid.UUID),
+                jobEvents:      make(map[string][]ScheduledEvent),
+                executingJobs:  make(map[string]bool),
+        }
+
+        // Start the gocron scheduler
+        s.gocron.Start()
+
+        return s, nil</span>
+}
+
+// Shutdown gracefully shuts down the scheduler
+func (s *Scheduler) Shutdown() error <span class="cov6" title="23">{
+        return s.gocron.Shutdown()
+}</span>
+
+// GetEvents returns a copy of the current events (thread-safe)
+func (s *Scheduler) GetEvents() []ScheduledEvent <span class="cov10" title="114">{
+        s.mutex.Lock()
+        defer s.mutex.Unlock()
+
+        // Return a copy to prevent external modification
+        eventsCopy := make([]ScheduledEvent, len(s.events))
+        copy(eventsCopy, s.events)
+        return eventsCopy
+}</span>
+
+// UpdateEvents fetches calendars and updates the schedule
+func (s *Scheduler) UpdateEvents(servers []config.Server) error <span class="cov0" title="0">{
+        s.mutex.Lock()
+        defer s.mutex.Unlock()
+
+        log.Println("Updating calendar events...")
+
+        var allEvents []ScheduledEvent
+
+        for _, server := range servers </span><span class="cov0" title="0">{
+                log.Printf("Fetching calendar for %s...", server.Name)
+
+                cal, err := calendar.FetchCalendar(server.CalendarURL)
+                if err != nil </span><span class="cov0" title="0">{
+                        log.Printf("Error fetching calendar for %s: %v", server.Name, err)
+                        continue</span>
+                }
+
+                <span class="cov0" title="0">events, err := calendar.GetUpcomingEvents(cal, s.lookaheadHours)
+                if err != nil </span><span class="cov0" title="0">{
+                        log.Printf("Error parsing events for %s: %v", server.Name, err)
+                        continue</span>
+                }
+
+                <span class="cov0" title="0">log.Printf("Found %d upcoming event(s) for %s", len(events), server.Name)
+
+                for _, event := range events </span><span class="cov0" title="0">{
+                        allEvents = append(allEvents, ScheduledEvent{
+                                Server:    server,
+                                Event:     event,
+                                Scheduled: event.StartTime,
+                        })
+                }</span>
+        }
+
+        // Resolve conflicts (same server, same time, wipe takes precedence)
+        <span class="cov0" title="0">allEvents = s.resolveConflicts(allEvents)
+
+        // Sort by time
+        sort.Slice(allEvents, func(i, j int) bool </span><span class="cov0" title="0">{
+                return allEvents[i].Scheduled.Before(allEvents[j].Scheduled)
+        }</span>)
+
+        // Detect changes
+        <span class="cov0" title="0">oldEvents := s.events
+        s.detectEventChanges(oldEvents, allEvents)
+
+        s.events = allEvents
+
+        // Group events by time (truncated to minute) and schedule gocron jobs
+        if err := s.scheduleJobs(); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to schedule jobs: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">log.Printf("Total scheduled events: %d", len(s.events))
+        s.logUpcomingEvents()
+
+        return nil</span>
+}
+
+// resolveConflicts removes restart events if a wipe event exists at the same time
+func (s *Scheduler) resolveConflicts(events []ScheduledEvent) []ScheduledEvent <span class="cov4" title="6">{
+        // Group by server path and time
+        type key struct {
+                serverPath string
+                time       string // Use string representation for grouping
+        }
+
+        eventMap := make(map[key][]ScheduledEvent)
+
+        for _, event := range events </span><span class="cov9" title="108">{
+                k := key{
+                        serverPath: event.Server.Path,
+                        time:       event.Scheduled.Format(time.RFC3339),
+                }
+                eventMap[k] = append(eventMap[k], event)
+        }</span>
+
+        <span class="cov4" title="6">var resolved []ScheduledEvent
+
+        for _, group := range eventMap </span><span class="cov8" title="56">{
+                if len(group) == 1 </span><span class="cov3" title="4">{
+                        resolved = append(resolved, group[0])
+                        continue</span>
+                }
+
+                // If multiple events at same time, prefer wipe over restart
+                <span class="cov8" title="52">hasWipe := false
+                var wipeEvent ScheduledEvent
+
+                for _, event := range group </span><span class="cov9" title="104">{
+                        if event.Event.Type == calendar.EventTypeWipe </span><span class="cov8" title="51">{
+                                hasWipe = true
+                                wipeEvent = event
+                                break</span>
+                        }
+                }
+
+                <span class="cov8" title="52">if hasWipe </span><span class="cov8" title="51">{
+                        resolved = append(resolved, wipeEvent)
+                        log.Printf("Conflict resolved: Wipe takes precedence for %s at %s",
+                                wipeEvent.Server.Name, wipeEvent.Scheduled.Format(time.RFC3339))
+                }</span> else<span class="cov1" title="1"> {
+                        // All restarts, just take the first one
+                        resolved = append(resolved, group[0])
+                }</span>
+        }
+
+        <span class="cov4" title="6">return resolved</span>
+}
+
+// detectEventChanges compares old and new events and sends Discord notifications for changes
+func (s *Scheduler) detectEventChanges(oldEvents, newEvents []ScheduledEvent) <span class="cov0" title="0">{
+        // Build maps for comparison using a unique key for each event
+        oldEventMap := make(map[string]ScheduledEvent)
+        newEventMap := make(map[string]ScheduledEvent)
+
+        for _, event := range oldEvents </span><span class="cov0" title="0">{
+                key := fmt.Sprintf("%s|%s|%s", event.Server.Path, event.Event.Type, event.Scheduled.Format(time.RFC3339))
+                oldEventMap[key] = event
+        }</span>
+
+        <span class="cov0" title="0">for _, event := range newEvents </span><span class="cov0" title="0">{
+                key := fmt.Sprintf("%s|%s|%s", event.Server.Path, event.Event.Type, event.Scheduled.Format(time.RFC3339))
+                newEventMap[key] = event
+        }</span>
+
+        // Find added events
+        <span class="cov0" title="0">var added []ScheduledEvent
+        for key, event := range newEventMap </span><span class="cov0" title="0">{
+                if _, exists := oldEventMap[key]; !exists </span><span class="cov0" title="0">{
+                        added = append(added, event)
+                }</span>
+        }
+
+        // Find removed events
+        <span class="cov0" title="0">var removed []ScheduledEvent
+        for key, event := range oldEventMap </span><span class="cov0" title="0">{
+                if _, exists := newEventMap[key]; !exists </span><span class="cov0" title="0">{
+                        removed = append(removed, event)
+                }</span>
+        }
+
+        // Send notifications for added events
+        <span class="cov0" title="0">if len(added) &gt; 0 </span><span class="cov0" title="0">{
+                s.notifyEventsAdded(added)
+        }</span>
+
+        // Send notifications for removed events
+        <span class="cov0" title="0">if len(removed) &gt; 0 </span><span class="cov0" title="0">{
+                s.notifyEventsRemoved(removed)
+        }</span>
+}
+
+// notifyEventsAdded sends Discord notification for newly added events
+func (s *Scheduler) notifyEventsAdded(events []ScheduledEvent) <span class="cov0" title="0">{
+        if s.webhookURL == "" </span><span class="cov0" title="0">{
+                return
+        }</span>
+
+        // Group by event type
+        <span class="cov0" title="0">restarts := []string{}
+        wipes := []string{}
+
+        for _, event := range events </span><span class="cov0" title="0">{
+                timeStr := event.Scheduled.Format("Mon Jan 02 15:04 MST")
+                eventStr := fmt.Sprintf("%s at %s", event.Server.Name, timeStr)
+
+                if event.Event.Type == calendar.EventTypeWipe </span><span class="cov0" title="0">{
+                        wipes = append(wipes, eventStr)
+                }</span> else<span class="cov0" title="0"> {
+                        restarts = append(restarts, eventStr)
+                }</span>
+        }
+
+        <span class="cov0" title="0">var description strings.Builder
+        description.WriteString(fmt.Sprintf("**%d** new event(s) scheduled:\n\n", len(events)))
+
+        if len(restarts) &gt; 0 </span><span class="cov0" title="0">{
+                description.WriteString("**Restarts:**\n")
+                for _, r := range restarts </span><span class="cov0" title="0">{
+                        description.WriteString(fmt.Sprintf("• %s\n", r))
+                }</span>
+                <span class="cov0" title="0">if len(wipes) &gt; 0 </span><span class="cov0" title="0">{
+                        description.WriteString("\n")
+                }</span>
+        }
+
+        <span class="cov0" title="0">if len(wipes) &gt; 0 </span><span class="cov0" title="0">{
+                description.WriteString("**Wipes:**\n")
+                for _, w := range wipes </span><span class="cov0" title="0">{
+                        description.WriteString(fmt.Sprintf("• %s\n", w))
+                }</span>
+        }
+
+        <span class="cov0" title="0">log.Printf("Calendar events added: %d", len(events))
+        discord.SendSuccess(s.webhookURL, "Calendar Events Added", description.String())</span>
+}
+
+// notifyEventsRemoved sends Discord notification for removed events
+func (s *Scheduler) notifyEventsRemoved(events []ScheduledEvent) <span class="cov0" title="0">{
+        if s.webhookURL == "" </span><span class="cov0" title="0">{
+                return
+        }</span>
+
+        // Group by event type
+        <span class="cov0" title="0">restarts := []string{}
+        wipes := []string{}
+
+        for _, event := range events </span><span class="cov0" title="0">{
+                timeStr := event.Scheduled.Format("Mon Jan 02 15:04 MST")
+                eventStr := fmt.Sprintf("%s at %s", event.Server.Name, timeStr)
+
+                if event.Event.Type == calendar.EventTypeWipe </span><span class="cov0" title="0">{
+                        wipes = append(wipes, eventStr)
+                }</span> else<span class="cov0" title="0"> {
+                        restarts = append(restarts, eventStr)
+                }</span>
+        }
+
+        <span class="cov0" title="0">var description strings.Builder
+        description.WriteString(fmt.Sprintf("**%d** event(s) removed:\n\n", len(events)))
+
+        if len(restarts) &gt; 0 </span><span class="cov0" title="0">{
+                description.WriteString("**Restarts:**\n")
+                for _, r := range restarts </span><span class="cov0" title="0">{
+                        description.WriteString(fmt.Sprintf("• %s\n", r))
+                }</span>
+                <span class="cov0" title="0">if len(wipes) &gt; 0 </span><span class="cov0" title="0">{
+                        description.WriteString("\n")
+                }</span>
+        }
+
+        <span class="cov0" title="0">if len(wipes) &gt; 0 </span><span class="cov0" title="0">{
+                description.WriteString("**Wipes:**\n")
+                for _, w := range wipes </span><span class="cov0" title="0">{
+                        description.WriteString(fmt.Sprintf("• %s\n", w))
+                }</span>
+        }
+
+        <span class="cov0" title="0">log.Printf("Calendar events removed: %d", len(events))
+        discord.SendWarning(s.webhookURL, "Calendar Events Removed", description.String())</span>
+}
+
+// logUpcomingEvents prints a summary of upcoming events
+func (s *Scheduler) logUpcomingEvents() <span class="cov0" title="0">{
+        if len(s.events) == 0 </span><span class="cov0" title="0">{
+                log.Println("No upcoming events in the next", s.lookaheadHours, "hours")
+                return
+        }</span>
+
+        <span class="cov0" title="0">log.Println("Upcoming events:")
+        for _, event := range s.events </span><span class="cov0" title="0">{
+                timeUntil := time.Until(event.Scheduled).Round(time.Minute)
+                log.Printf("  %s - %s [%s] (in %s)",
+                        event.Scheduled.Format("Mon Jan 02 15:04 MST"),
+                        event.Server.Name,
+                        event.Event.Type,
+                        timeUntil)
+        }</span>
+}
+
+// scheduleJobs groups events by time and creates gocron jobs for each time-group
+func (s *Scheduler) scheduleJobs() error <span class="cov6" title="21">{
+        // Group events by time (truncated to minute)
+        eventGroups := make(map[string][]ScheduledEvent)
+        timeKeys := make(map[string]time.Time)
+
+        for _, event := range s.events </span><span class="cov7" title="37">{
+                timeKey := event.Scheduled.Truncate(time.Minute).Format(time.RFC3339)
+                eventGroups[timeKey] = append(eventGroups[timeKey], event)
+                if _, exists := timeKeys[timeKey]; !exists </span><span class="cov6" title="20">{
+                        timeKeys[timeKey] = event.Scheduled.Truncate(time.Minute)
+                }</span>
+        }
+
+        // Build set of current time keys
+        <span class="cov6" title="21">currentTimeKeys := make(map[string]bool)
+        for timeKey := range eventGroups </span><span class="cov6" title="20">{
+                currentTimeKeys[timeKey] = true
+        }</span>
+
+        // Update event lists for existing jobs AND schedule new jobs
+        <span class="cov6" title="21">for timeKey, events := range eventGroups </span><span class="cov6" title="20">{
+                scheduleTime := timeKeys[timeKey]
+
+                // Skip events in the past
+                if scheduleTime.Before(time.Now()) </span><span class="cov0" title="0">{
+                        log.Printf("Skipping past event at %s", timeKey)
+                        continue</span>
+                }
+
+                // Make a copy of events for this time group
+                <span class="cov6" title="20">eventsCopy := make([]ScheduledEvent, len(events))
+                copy(eventsCopy, events)
+
+                // Check if job already scheduled
+                if _, exists := s.scheduledJobs[timeKey]; exists </span><span class="cov6" title="14">{
+                        // Job exists - UPDATE the event list (allows add/remove of individual servers)
+                        s.jobEvents[timeKey] = eventsCopy
+                        log.Printf("Updated event list for %s (%d server(s))",
+                                scheduleTime.Format("Mon Jan 02 15:04 MST"), len(events))
+                        continue</span>
+                }
+
+                // Job doesn't exist - CREATE new job
+                // Store the event list
+                <span class="cov4" title="6">s.jobEvents[timeKey] = eventsCopy
+
+                // Schedule one job for this time-group
+                // Pass timeKey so we can look up current events at execution time
+                tk := timeKey // Capture for closure
+                job, err := s.gocron.NewJob(
+                        gocron.OneTimeJob(
+                                gocron.OneTimeJobStartDateTime(scheduleTime),
+                        ),
+                        gocron.NewTask(
+                                func() </span><span class="cov0" title="0">{
+                                        // Mark as executing IMMEDIATELY to prevent cancellation during UpdateEvents
+                                        s.mutex.Lock()
+                                        s.executingJobs[tk] = true
+                                        currentEvents, exists := s.jobEvents[tk]
+                                        s.mutex.Unlock()
+
+                                        // Ensure we remove the executing mark when done
+                                        defer func() </span><span class="cov0" title="0">{
+                                                s.mutex.Lock()
+                                                delete(s.executingJobs, tk)
+                                                s.mutex.Unlock()
+                                        }</span>()
+
+                                        <span class="cov0" title="0">if !exists || len(currentEvents) == 0 </span><span class="cov0" title="0">{
+                                                log.Printf("No events found for %s at execution time, skipping", tk)
+                                                return
+                                        }</span>
+
+                                        // Execute without re-marking (already marked above)
+                                        <span class="cov0" title="0">s.executeEventGroupInternal(currentEvents)</span>
+                                },
+                        ),
+                        gocron.WithSingletonMode(gocron.LimitModeReschedule),
+                )
+
+                <span class="cov4" title="6">if err != nil </span><span class="cov0" title="0">{
+                        return fmt.Errorf("failed to schedule job for %s: %w", timeKey, err)
+                }</span>
+
+                <span class="cov4" title="6">s.scheduledJobs[timeKey] = job.ID()
+                log.Printf("Scheduled job for %s (%d server(s))",
+                        scheduleTime.Format("Mon Jan 02 15:04 MST"), len(events))</span>
+        }
+
+        // Cancel jobs that are no longer needed (timeKey completely gone)
+        <span class="cov6" title="21">for timeKey, jobID := range s.scheduledJobs </span><span class="cov6" title="21">{
+                if !currentTimeKeys[timeKey] </span><span class="cov1" title="1">{
+                        // Check if this job is currently executing
+                        // Never cancel a job that's in progress
+                        if s.executingJobs[timeKey] </span><span class="cov0" title="0">{
+                                log.Printf("Keeping job for %s (currently executing)", timeKey)
+                                continue</span>
+                        }
+
+                        <span class="cov1" title="1">if err := s.gocron.RemoveJob(jobID); err != nil </span><span class="cov0" title="0">{
+                                log.Printf("Warning: failed to remove job for %s: %v", timeKey, err)
+                        }</span>
+                        <span class="cov1" title="1">delete(s.scheduledJobs, timeKey)
+                        delete(s.jobEvents, timeKey)
+                        log.Printf("Cancelled job for time: %s", timeKey)</span>
+                }
+        }
+
+        <span class="cov6" title="21">return nil</span>
+}
+
+// executeEventGroupInternal performs the actual event execution
+// Note: The gocron job closure handles marking executingJobs before calling this
+func (s *Scheduler) executeEventGroupInternal(events []ScheduledEvent) <span class="cov0" title="0">{
+        if len(events) == 0 </span><span class="cov0" title="0">{
+                return
+        }</span>
+
+        // Process all events together (restarts and wipes in single batch)
+        // Extract all servers
+        <span class="cov0" title="0">servers := make([]config.Server, len(events))
+        wipeServers := make(map[string]bool) // Track which servers need wipe
+
+        for i, event := range events </span><span class="cov0" title="0">{
+                servers[i] = event.Server
+                if event.Event.Type == calendar.EventTypeWipe </span><span class="cov0" title="0">{
+                        wipeServers[event.Server.Path] = true
+                }</span>
+        }
+
+        // Execute all servers together, passing which ones need wipes
+        <span class="cov0" title="0">if err := executor.ExecuteEventBatch(servers, wipeServers, s.webhookURL, s.eventDelay); err != nil </span><span class="cov0" title="0">{
+                log.Printf("Error executing event group: %v", err)
+        }</span>
+}
+</pre>
+		
+		<pre class="file" id="file7" style="display: none">package steamcmd
+
+import (
+        "fmt"
+        "io"
+        "log"
+        "net/http"
+        "os"
+        "os/exec"
+        "path/filepath"
+        "strings"
+        "sync"
+
+        "github.com/maintc/wipe-cli/internal/discord"
+)
+
+const (
+        SteamCMDURL     = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz"
+        RustAppID       = "258550"
+        RustInstallBase = "/opt/rust"
+        SteamCMDBase    = "/opt/rust/steamcmd"
+)
+
+var (
+        // installMutex prevents concurrent steamcmd operations
+        installMutex sync.Mutex
+        // installingBranches tracks which branches are currently being installed/updated
+        installingBranches = make(map[string]bool)
+        installingMutex    sync.Mutex
+        // branchLocks provides per-branch RW locks to coordinate installs vs syncs
+        branchLocks = make(map[string]*sync.RWMutex)
+        branchMutex sync.Mutex
+)
+
+// EnsureRustBranchInstalled checks if a Rust branch is installed and installs it if not
+func EnsureRustBranchInstalled(branch, webhookURL string) error <span class="cov0" title="0">{
+        installPath := getRustInstallPath(branch)
+
+        // Check if branch is already installed
+        if isRustInstalled(installPath) </span><span class="cov0" title="0">{
+                log.Printf("Rust branch '%s' already installed at %s", branch, installPath)
+                return nil
+        }</span>
+
+        <span class="cov0" title="0">log.Printf("Rust branch '%s' not found at %s, installing...", branch, installPath)
+        return InstallRustBranch(branch, webhookURL)</span>
+}
+
+// InstallRustBranch installs a Rust branch using steamcmd
+func InstallRustBranch(branch, webhookURL string) error <span class="cov0" title="0">{
+        // Check if this branch is already being installed
+        installingMutex.Lock()
+        if installingBranches[branch] </span><span class="cov0" title="0">{
+                installingMutex.Unlock()
+                log.Printf("Branch '%s' is already being installed, skipping", branch)
+                return nil
+        }</span>
+        <span class="cov0" title="0">installingBranches[branch] = true
+        installingMutex.Unlock()
+
+        // Ensure we mark installation as complete when done
+        defer func() </span><span class="cov0" title="0">{
+                installingMutex.Lock()
+                delete(installingBranches, branch)
+                installingMutex.Unlock()
+        }</span>()
+
+        // Acquire WRITE lock for this branch to block syncServer reads during install
+        <span class="cov0" title="0">branchLock := getBranchLock(branch)
+        branchLock.Lock()
+        defer branchLock.Unlock()
+
+        // Acquire global install mutex to prevent concurrent steamcmd operations
+        installMutex.Lock()
+        defer installMutex.Unlock()
+
+        installPath := getRustInstallPath(branch)
+
+        log.Printf("Installing Rust branch '%s' to %s", branch, installPath)
+
+        // Read old buildid BEFORE wiping the directory
+        oldBuildID := ""
+        buildidPath := filepath.Join(installPath, "buildid")
+        if data, err := os.ReadFile(buildidPath); err == nil </span><span class="cov0" title="0">{
+                oldBuildID = strings.TrimSpace(string(data))
+        }</span>
+
+        // Create base rust directory
+        <span class="cov0" title="0">if err := os.MkdirAll(RustInstallBase, 0755); err != nil </span><span class="cov0" title="0">{
+                errMsg := fmt.Sprintf("failed to create rust base directory: %v", err)
+                discord.SendError(webhookURL, "Rust Installation Failed", fmt.Sprintf("Failed to install Rust branch **%s**\n\n%s", branch, errMsg))
+                return fmt.Errorf("%s", errMsg)
+        }</span>
+
+        // Remove old branch directory to avoid stale files from previous versions
+        <span class="cov0" title="0">if err := os.RemoveAll(installPath); err != nil </span><span class="cov0" title="0">{
+                errMsg := fmt.Sprintf("failed to remove old branch directory: %v", err)
+                discord.SendError(webhookURL, "Rust Installation Failed", fmt.Sprintf("Failed to install Rust branch **%s**\n\n%s", branch, errMsg))
+                return fmt.Errorf("%s", errMsg)
+        }</span>
+
+        // Create fresh branch install directory
+        <span class="cov0" title="0">if err := os.MkdirAll(installPath, 0755); err != nil </span><span class="cov0" title="0">{
+                errMsg := fmt.Sprintf("failed to create branch directory: %v", err)
+                discord.SendError(webhookURL, "Rust Installation Failed", fmt.Sprintf("Failed to install Rust branch **%s**\n\n%s", branch, errMsg))
+                return fmt.Errorf("%s", errMsg)
+        }</span>
+
+        // Setup steamcmd (shared across all branches)
+        <span class="cov0" title="0">if err := setupSteamCMD(); err != nil </span><span class="cov0" title="0">{
+                errMsg := fmt.Sprintf("failed to setup steamcmd: %v", err)
+                discord.SendError(webhookURL, "Rust Installation Failed", fmt.Sprintf("Failed to install Rust branch **%s**\n\n%s", branch, errMsg))
+                return fmt.Errorf("%s", errMsg)
+        }</span>
+
+        // Install/update the branch
+        <span class="cov0" title="0">if err := updateRustBranch(branch, installPath); err != nil </span><span class="cov0" title="0">{
+                errMsg := fmt.Sprintf("failed to update Rust branch: %v", err)
+                discord.SendError(webhookURL, "Rust Installation Failed", fmt.Sprintf("Failed to install Rust branch **%s**\n\n%s", branch, errMsg))
+                return fmt.Errorf("%s", errMsg)
+        }</span>
+
+        // Read new buildid
+        <span class="cov0" title="0">newBuildID := ""
+        if data, err := os.ReadFile(buildidPath); err == nil </span><span class="cov0" title="0">{
+                newBuildID = string(data)
+        }</span>
+
+        // Send success notification
+        <span class="cov0" title="0">log.Printf("✓ Successfully installed Rust branch '%s'", branch)
+        if oldBuildID == "" </span><span class="cov0" title="0">{
+                discord.SendSuccess(webhookURL, "Rust Installation Complete",
+                        fmt.Sprintf("Rust branch **%s** installed successfully\n\nBuild ID: **%s**", branch, newBuildID))
+        }</span> else<span class="cov0" title="0"> if oldBuildID != newBuildID </span><span class="cov0" title="0">{
+                discord.SendSuccess(webhookURL, "Rust Update Complete",
+                        fmt.Sprintf("Rust branch **%s** updated\n\nFrom: **%s**\nTo: **%s**", branch, oldBuildID, newBuildID))
+        }</span>
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+// getBranchLock gets or creates an RWMutex for a specific branch
+func getBranchLock(branch string) *sync.RWMutex <span class="cov0" title="0">{
+        branchMutex.Lock()
+        defer branchMutex.Unlock()
+
+        if lock, exists := branchLocks[branch]; exists </span><span class="cov0" title="0">{
+                return lock
+        }</span>
+
+        <span class="cov0" title="0">lock := &amp;sync.RWMutex{}
+        branchLocks[branch] = lock
+        return lock</span>
+}
+
+// AcquireReadLock acquires a read lock for a branch (used by syncServer)
+// Returns an unlock function that must be called when done reading
+func AcquireReadLock(branch string) func() <span class="cov0" title="0">{
+        if branch == "" </span><span class="cov0" title="0">{
+                branch = "main"
+        }</span>
+        <span class="cov0" title="0">lock := getBranchLock(branch)
+        lock.RLock()
+        log.Printf("Acquired read lock for branch '%s'", branch)
+        return func() </span><span class="cov0" title="0">{
+                lock.RUnlock()
+                log.Printf("Released read lock for branch '%s'", branch)
+        }</span>
+}
+
+// getRustInstallPath returns the installation path for a branch
+func getRustInstallPath(branch string) string <span class="cov0" title="0">{
+        return filepath.Join(RustInstallBase, branch)
+}</span>
+
+// setupSteamCMD downloads and extracts steamcmd (shared installation)
+func setupSteamCMD() error <span class="cov0" title="0">{
+        // Check if steamcmd already exists
+        steamcmdBinary := filepath.Join(SteamCMDBase, "steamcmd.sh")
+        if _, err := os.Stat(steamcmdBinary); err == nil </span><span class="cov0" title="0">{
+                log.Println("SteamCMD already installed")
+                return nil
+        }</span>
+
+        <span class="cov0" title="0">log.Println("Downloading SteamCMD...")
+
+        // Create steamcmd directory
+        if err := os.MkdirAll(SteamCMDBase, 0755); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to create steamcmd directory: %w", err)
+        }</span>
+
+        // Download steamcmd
+        <span class="cov0" title="0">tarPath := filepath.Join(RustInstallBase, "steamcmd_linux.tar.gz")
+        if err := downloadFile(SteamCMDURL, tarPath); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to download steamcmd: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">log.Println("Extracting SteamCMD...")
+
+        // Extract steamcmd (--no-same-owner ensures files are owned by running user)
+        cmd := exec.Command("tar", "--no-same-owner", "-xzf", tarPath, "-C", SteamCMDBase)
+        if output, err := cmd.CombinedOutput(); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to extract steamcmd: %w\nOutput: %s", err, output)
+        }</span>
+
+        // Clean up tar file
+        <span class="cov0" title="0">os.Remove(tarPath)
+
+        log.Println("✓ SteamCMD installed")
+        return nil</span>
+}
+
+// updateRustBranch runs steamcmd to install/update Rust
+func updateRustBranch(branch, installPath string) error <span class="cov0" title="0">{
+        steamcmdBinary := filepath.Join(SteamCMDBase, "steamcmd.sh")
+
+        // Determine branch options
+        branchOpts := getBranchOpts(branch)
+
+        log.Printf("Running steamcmd to install Rust (branch: %s)...", branch)
+
+        // Run command with retries
+        maxRetries := 3
+        for i := 0; i &lt; maxRetries; i++ </span><span class="cov0" title="0">{
+                log.Printf("Attempt %d/%d...", i+1, maxRetries)
+
+                // Build steamcmd command fresh each attempt (exec.Cmd cannot be reused)
+                // +force_install_dir &lt;path&gt; +login anonymous +app_update 258550 &lt;branch_opts&gt; validate +quit
+                cmd := exec.Command(steamcmdBinary,
+                        "+force_install_dir", installPath,
+                        "+login", "anonymous",
+                        "+app_update", RustAppID)
+
+                // Add branch opts if any
+                if branchOpts != "" </span><span class="cov0" title="0">{
+                        cmd.Args = append(cmd.Args, strings.Fields(branchOpts)...)
+                }</span>
+
+                <span class="cov0" title="0">cmd.Args = append(cmd.Args, "validate", "+quit")
+
+                // Set environment to avoid terminal issues
+                cmd.Env = append(os.Environ(), "TERM=xterm")
+
+                output, err := cmd.CombinedOutput()
+                if err == nil </span><span class="cov0" title="0">{
+                        log.Println("✓ Rust branch update complete")
+                        return trackBuildID(installPath)
+                }</span>
+
+                <span class="cov0" title="0">log.Printf("Attempt %d failed: %v", i+1, err)
+                if i &lt; maxRetries-1 </span><span class="cov0" title="0">{
+                        log.Println("Retrying...")
+                }</span> else<span class="cov0" title="0"> {
+                        return fmt.Errorf("failed to update branch after %d attempts: %w\nOutput: %s", maxRetries, err, output)
+                }</span>
+        }
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+// getBranchOpts returns steamcmd branch options based on branch name
+func getBranchOpts(branch string) string <span class="cov0" title="0">{
+        if branch == "" || branch == "main" </span><span class="cov0" title="0">{
+                return "-beta public"
+        }</span>
+        <span class="cov0" title="0">return fmt.Sprintf("-beta %s", branch)</span>
+}
+
+// trackBuildID reads and stores the current build ID
+func trackBuildID(installPath string) error <span class="cov0" title="0">{
+        manifestPath := filepath.Join(installPath, "steamapps", "appmanifest_258550.acf")
+        buildidPath := filepath.Join(installPath, "buildid")
+
+        // Read manifest to get build ID
+        data, err := os.ReadFile(manifestPath)
+        if err != nil </span><span class="cov0" title="0">{
+                log.Printf("Warning: Could not read manifest file: %v", err)
+                return nil // Not critical
+        }</span>
+
+        // Extract buildid from manifest
+        // Format: "buildid"                "12345678"
+        <span class="cov0" title="0">lines := strings.Split(string(data), "\n")
+        var buildid string
+        for _, line := range lines </span><span class="cov0" title="0">{
+                if strings.Contains(line, "buildid") </span><span class="cov0" title="0">{
+                        parts := strings.Fields(line)
+                        if len(parts) &gt;= 2 </span><span class="cov0" title="0">{
+                                buildid = strings.Trim(parts[1], "\"")
+                                break</span>
+                        }
+                }
+        }
+
+        <span class="cov0" title="0">if buildid == "" </span><span class="cov0" title="0">{
+                log.Println("Warning: Could not extract buildid from manifest")
+                return nil
+        }</span>
+
+        // Write buildid
+        <span class="cov0" title="0">if err := os.WriteFile(buildidPath, []byte(buildid), 0644); err != nil </span><span class="cov0" title="0">{
+                log.Printf("Warning: Could not write buildid: %v", err)
+        }</span> else<span class="cov0" title="0"> {
+                log.Printf("Build ID: %s", buildid)
+        }</span>
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+// isRustInstalled checks if a Rust installation exists
+func isRustInstalled(path string) bool <span class="cov0" title="0">{
+        // Check if RustDedicated binary exists
+        rustBinary := filepath.Join(path, "RustDedicated")
+        _, err := os.Stat(rustBinary)
+        return err == nil
+}</span>
+
+// CheckForUpdates checks if a branch has updates available
+func CheckForUpdates(branch, webhookURL string) (bool, string, error) <span class="cov0" title="0">{
+        installPath := getRustInstallPath(branch)
+
+        // Check if branch is installed
+        if !isRustInstalled(installPath) </span><span class="cov0" title="0">{
+                return false, "", nil
+        }</span>
+
+        // Get current installed build ID
+        <span class="cov0" title="0">buildidPath := filepath.Join(installPath, "buildid")
+        currentBuildData, err := os.ReadFile(buildidPath)
+        if err != nil </span><span class="cov0" title="0">{
+                log.Printf("Warning: Could not read current buildid for %s: %v", branch, err)
+                return false, "", nil
+        }</span>
+        <span class="cov0" title="0">currentBuildID := strings.TrimSpace(string(currentBuildData))
+
+        // Get latest build ID from Steam
+        latestBuildID, err := getLatestBuildID(branch)
+        if err != nil </span><span class="cov0" title="0">{
+                log.Printf("Error checking for updates for branch %s: %v", branch, err)
+                return false, "", err
+        }</span>
+
+        // Compare build IDs
+        <span class="cov0" title="0">if currentBuildID != latestBuildID </span><span class="cov0" title="0">{
+                log.Printf("Update available for branch %s: %s -&gt; %s", branch, currentBuildID, latestBuildID)
+
+                // Send notification
+                discord.SendInfo(webhookURL, "Rust Update Available",
+                        fmt.Sprintf("Rust branch **%s** has an update available\n\nCurrent: **%s**\nAvailable: **%s**",
+                                branch, currentBuildID, latestBuildID))
+
+                return true, latestBuildID, nil
+        }</span>
+
+        <span class="cov0" title="0">return false, currentBuildID, nil</span>
+}
+
+// getLatestBuildID queries Steam for the latest build ID of a branch
+func getLatestBuildID(branch string) (string, error) <span class="cov0" title="0">{
+        steamcmdBinary := filepath.Join(SteamCMDBase, "steamcmd.sh")
+
+        // Determine branch parameter for steamcmd
+        branchParam := "public"
+        if branch != "" &amp;&amp; branch != "main" </span><span class="cov0" title="0">{
+                branchParam = branch
+        }</span>
+
+        // Run: steamcmd +login anonymous +app_info_update 1 +app_info_print 258550 +quit
+        <span class="cov0" title="0">cmd := exec.Command(steamcmdBinary,
+                "+login", "anonymous",
+                "+app_info_update", "1",
+                "+app_info_print", RustAppID,
+                "+quit")
+
+        output, err := cmd.CombinedOutput()
+        if err != nil </span><span class="cov0" title="0">{
+                return "", fmt.Errorf("failed to run steamcmd: %w", err)
+        }</span>
+
+        // Parse output to find buildid for the specific branch
+        <span class="cov0" title="0">buildID, err := parseBuildIDFromAppInfo(string(output), branchParam)
+        if err != nil </span><span class="cov0" title="0">{
+                return "", fmt.Errorf("failed to parse buildid: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">return buildID, nil</span>
+}
+
+// parseBuildIDFromAppInfo extracts the build ID for a specific branch from app_info_print output
+func parseBuildIDFromAppInfo(output, branch string) (string, error) <span class="cov0" title="0">{
+        lines := strings.Split(output, "\n")
+
+        // Look for the branch section and extract buildid
+        // Format is nested like:
+        // "branches"
+        // {
+        //   "public"
+        //   {
+        //     "buildid"    "12345678"
+        //   }
+        // }
+
+        inBranches := false
+        inTargetBranch := false
+
+        for i, line := range lines </span><span class="cov0" title="0">{
+                trimmed := strings.TrimSpace(line)
+
+                // Find branches section
+                if strings.Contains(trimmed, `"branches"`) </span><span class="cov0" title="0">{
+                        inBranches = true
+                        continue</span>
+                }
+
+                // Find our specific branch
+                <span class="cov0" title="0">if inBranches &amp;&amp; strings.Contains(trimmed, fmt.Sprintf(`"%s"`, branch)) </span><span class="cov0" title="0">{
+                        inTargetBranch = true
+                        continue</span>
+                }
+
+                // Extract buildid from the branch section
+                <span class="cov0" title="0">if inTargetBranch &amp;&amp; strings.Contains(trimmed, `"buildid"`) </span><span class="cov0" title="0">{
+                        // Parse: "buildid"    "12345678"
+                        parts := strings.Fields(trimmed)
+                        if len(parts) &gt;= 2 </span><span class="cov0" title="0">{
+                                buildID := strings.Trim(parts[1], `"`)
+                                return buildID, nil
+                        }</span>
+                }
+
+                // Exit branch section when we hit a closing brace at the same level
+                <span class="cov0" title="0">if inTargetBranch &amp;&amp; trimmed == "}" </span><span class="cov0" title="0">{
+                        // Check if next non-empty line is also a brace (end of branches section)
+                        for j := i + 1; j &lt; len(lines); j++ </span><span class="cov0" title="0">{
+                                nextTrimmed := strings.TrimSpace(lines[j])
+                                if nextTrimmed != "" </span><span class="cov0" title="0">{
+                                        if nextTrimmed == "}" </span><span class="cov0" title="0">{
+                                                inBranches = false
+                                        }</span>
+                                        <span class="cov0" title="0">break</span>
+                                }
+                        }
+                        <span class="cov0" title="0">inTargetBranch = false</span>
+                }
+        }
+
+        <span class="cov0" title="0">return "", fmt.Errorf("buildid not found for branch %s", branch)</span>
+}
+
+// downloadFile downloads a file from a URL
+func downloadFile(url, filepath string) error <span class="cov0" title="0">{
+        resp, err := http.Get(url)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov0" title="0">defer resp.Body.Close()
+
+        if resp.StatusCode != http.StatusOK </span><span class="cov0" title="0">{
+                return fmt.Errorf("bad status: %s", resp.Status)
+        }</span>
+
+        <span class="cov0" title="0">out, err := os.Create(filepath)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov0" title="0">defer out.Close()
+
+        _, err = io.Copy(out, resp.Body)
+        return err</span>
+}
+</pre>
+		
+		<pre class="file" id="file8" style="display: none">package version
+
+// These variables are set at build time via ldflags
+var (
+        Version   = "dev"     // Injected via -ldflags "-X internal/version.Version=v1.2.3"
+        GitCommit = "unknown" // Injected via -ldflags "-X internal/version.GitCommit=abc123"
+        BuildDate = "unknown" // Injected via -ldflags "-X internal/version.BuildDate=2024-01-01"
+)
+
+// GetVersion returns the full version string
+func GetVersion() string <span class="cov0" title="0">{
+        if Version == "dev" </span><span class="cov0" title="0">{
+                return "dev (commit: " + GitCommit + ")"
+        }</span>
+        <span class="cov0" title="0">return Version</span>
+}
+
+// GetFullVersion returns the version with all metadata
+func GetFullVersion() string <span class="cov0" title="0">{
+        return "wipe-cli " + GetVersion() + " (built: " + BuildDate + ")"
+}</span>
+</pre>
+		
+		<pre class="file" id="file9" style="display: none">package test
+
+import (
+        "fmt"
+        "net"
+        "net/http"
+        "net/http/httptest"
+        "net/url"
+        "strings"
+        "sync"
+        "testing"
+        "time"
+)
+
+// CalendarEvent represents a calendar event
+type CalendarEvent struct {
+        ID        string
+        Summary   string
+        StartTime time.Time
+}
+
+// CalendarServer is a test HTTP server that serves ICS calendar files
+// It supports multiple calendars (one per server) at paths like /server-name/basic.ics
+type CalendarServer struct {
+        server *httptest.Server
+        // events is a map of server name -&gt; event ID -&gt; event
+        events map[string]map[string]CalendarEvent
+        mu     sync.RWMutex
+        t      *testing.T
+}
+
+// NewCalendarServer creates a new test calendar server
+func NewCalendarServer(t *testing.T) *CalendarServer <span class="cov1" title="1">{
+        cs := &amp;CalendarServer{
+                events: make(map[string]map[string]CalendarEvent),
+                t:      t,
+        }
+
+        mux := http.NewServeMux()
+
+        // Endpoint to get calendar for a specific server: /server-name/basic.ics
+        mux.HandleFunc("/", cs.handleCalendar)
+
+        // Endpoint to add events (for test control)
+        // POST /add-event?server=X&amp;id=Y&amp;summary=Z&amp;start=W
+        mux.HandleFunc("/add-event", cs.handleAddEvent)
+
+        // Endpoint to remove events (for test control)
+        // POST /remove-event?server=X&amp;id=Y
+        mux.HandleFunc("/remove-event", cs.handleRemoveEvent)
+
+        // Endpoint to clear all events
+        // POST /clear-events or /clear-events?server=X
+        mux.HandleFunc("/clear-events", cs.handleClearEvents)
+
+        // Endpoint to list events
+        // GET /list-events or /list-events?server=X
+        mux.HandleFunc("/list-events", cs.handleListEvents)
+
+        // Create unstarted server so we can set a fixed port
+        cs.server = httptest.NewUnstartedServer(mux)
+
+        // Use fixed port 45975
+        listener, err := net.Listen("tcp", "127.0.0.1:45975")
+        if err != nil </span><span class="cov0" title="0">{
+                t.Fatalf("Failed to listen on port 45975: %v", err)
+        }</span>
+        <span class="cov1" title="1">cs.server.Listener = listener
+        cs.server.Start()
+
+        return cs</span>
+}
+
+// NewRemoteCalendarServer creates a CalendarServer wrapper that connects to an existing calendar server
+func NewRemoteCalendarServer(t *testing.T, baseURL string) *CalendarServer <span class="cov0" title="0">{
+        // Remove any trailing /server-name/basic.ics to get base URL
+        // Just use the protocol://host:port part
+        if idx := strings.Index(baseURL, "//"); idx != -1 </span><span class="cov0" title="0">{
+                rest := baseURL[idx+2:]
+                if slashIdx := strings.Index(rest, "/"); slashIdx != -1 </span><span class="cov0" title="0">{
+                        baseURL = baseURL[:idx+2+slashIdx]
+                }</span>
+        }
+
+        // Create a mock server struct that uses HTTP endpoints instead of in-memory
+        <span class="cov0" title="0">cs := &amp;CalendarServer{
+                events: nil, // Not used for remote server
+                t:      t,
+                server: &amp;httptest.Server{
+                        URL: baseURL,
+                },
+        }
+
+        return cs</span>
+}
+
+// GetServerURL returns the calendar URL for a specific server
+func (cs *CalendarServer) GetServerURL(serverName string) string <span class="cov0" title="0">{
+        return fmt.Sprintf("%s/%s/basic.ics", cs.server.URL, serverName)
+}</span>
+
+// BaseURL returns the base server URL
+func (cs *CalendarServer) BaseURL() string <span class="cov0" title="0">{
+        return cs.server.URL
+}</span>
+
+// Close stops the calendar server (no-op for remote servers)
+func (cs *CalendarServer) Close() <span class="cov1" title="1">{
+        // Don't close remote servers
+        if cs.events == nil </span><span class="cov0" title="0">{
+                return
+        }</span>
+        <span class="cov1" title="1">cs.server.Close()</span>
+}
+
+// AddEventForServer adds an event to a specific server's calendar
+func (cs *CalendarServer) AddEventForServer(serverName, id, summary string, startTime time.Time) <span class="cov10" title="2">{
+        // If this is a remote server, use HTTP endpoint
+        if cs.events == nil </span><span class="cov0" title="0">{
+                reqURL := fmt.Sprintf("%s/add-event?server=%s&amp;id=%s&amp;summary=%s&amp;start=%s",
+                        cs.server.URL,
+                        url.QueryEscape(serverName),
+                        url.QueryEscape(id),
+                        url.QueryEscape(summary),
+                        url.QueryEscape(startTime.Format(time.RFC3339)))
+                resp, err := http.Post(reqURL, "", nil)
+                if err != nil </span><span class="cov0" title="0">{
+                        cs.t.Fatalf("Failed to add event to remote server: %v", err)
+                }</span>
+                <span class="cov0" title="0">defer resp.Body.Close()
+                if resp.StatusCode != http.StatusOK </span><span class="cov0" title="0">{
+                        cs.t.Fatalf("Failed to add event to remote server, status: %d", resp.StatusCode)
+                }</span>
+                <span class="cov0" title="0">cs.t.Logf("Event added to remote server %s: %s - %s at %s", serverName, id, summary, startTime.Format(time.RFC3339))
+                return</span>
+        }
+
+        // Local server - direct manipulation
+        <span class="cov10" title="2">cs.mu.Lock()
+        defer cs.mu.Unlock()
+
+        if cs.events[serverName] == nil </span><span class="cov10" title="2">{
+                cs.events[serverName] = make(map[string]CalendarEvent)
+        }</span>
+
+        <span class="cov10" title="2">cs.events[serverName][id] = CalendarEvent{
+                ID:        id,
+                Summary:   summary,
+                StartTime: startTime,
+        }
+
+        cs.t.Logf("Event added for %s: %s - %s at %s", serverName, id, summary, startTime.Format(time.RFC3339))</span>
+}
+
+// RemoveEventForServer removes an event from a specific server's calendar
+func (cs *CalendarServer) RemoveEventForServer(serverName, id string) <span class="cov1" title="1">{
+        // If this is a remote server, use HTTP endpoint
+        if cs.events == nil </span><span class="cov0" title="0">{
+                reqURL := fmt.Sprintf("%s/remove-event?server=%s&amp;id=%s",
+                        cs.server.URL,
+                        url.QueryEscape(serverName),
+                        url.QueryEscape(id))
+                resp, err := http.Post(reqURL, "", nil)
+                if err != nil </span><span class="cov0" title="0">{
+                        cs.t.Fatalf("Failed to remove event from remote server: %v", err)
+                }</span>
+                <span class="cov0" title="0">defer resp.Body.Close()
+                if resp.StatusCode != http.StatusOK </span><span class="cov0" title="0">{
+                        cs.t.Fatalf("Failed to remove event from remote server, status: %d", resp.StatusCode)
+                }</span>
+                <span class="cov0" title="0">cs.t.Logf("Event removed from remote server %s: %s", serverName, id)
+                return</span>
+        }
+
+        // Local server - direct manipulation
+        <span class="cov1" title="1">cs.mu.Lock()
+        defer cs.mu.Unlock()
+
+        if cs.events[serverName] != nil </span><span class="cov1" title="1">{
+                delete(cs.events[serverName], id)
+        }</span>
+        <span class="cov1" title="1">cs.t.Logf("Event removed from %s: %s", serverName, id)</span>
+}
+
+// ClearEventsForServer removes all events from a specific server's calendar
+func (cs *CalendarServer) ClearEventsForServer(serverName string) <span class="cov1" title="1">{
+        // If this is a remote server, use HTTP endpoint
+        if cs.events == nil </span><span class="cov0" title="0">{
+                reqURL := fmt.Sprintf("%s/clear-events?server=%s", cs.server.URL, url.QueryEscape(serverName))
+                resp, err := http.Post(reqURL, "", nil)
+                if err != nil </span><span class="cov0" title="0">{
+                        cs.t.Fatalf("Failed to clear events on remote server: %v", err)
+                }</span>
+                <span class="cov0" title="0">defer resp.Body.Close()
+                if resp.StatusCode != http.StatusOK </span><span class="cov0" title="0">{
+                        cs.t.Fatalf("Failed to clear events on remote server, status: %d", resp.StatusCode)
+                }</span>
+                <span class="cov0" title="0">cs.t.Logf("All events cleared on remote server for %s", serverName)
+                return</span>
+        }
+
+        // Local server - direct manipulation
+        <span class="cov1" title="1">cs.mu.Lock()
+        defer cs.mu.Unlock()
+
+        if cs.events[serverName] != nil </span><span class="cov1" title="1">{
+                cs.events[serverName] = make(map[string]CalendarEvent)
+        }</span>
+        <span class="cov1" title="1">cs.t.Logf("All events cleared for %s", serverName)</span>
+}
+
+// ClearAllEvents removes all events from all servers
+func (cs *CalendarServer) ClearAllEvents() <span class="cov0" title="0">{
+        // If this is a remote server, use HTTP endpoint
+        if cs.events == nil </span><span class="cov0" title="0">{
+                reqURL := fmt.Sprintf("%s/clear-events", cs.server.URL)
+                resp, err := http.Post(reqURL, "", nil)
+                if err != nil </span><span class="cov0" title="0">{
+                        cs.t.Fatalf("Failed to clear events on remote server: %v", err)
+                }</span>
+                <span class="cov0" title="0">defer resp.Body.Close()
+                if resp.StatusCode != http.StatusOK </span><span class="cov0" title="0">{
+                        cs.t.Fatalf("Failed to clear events on remote server, status: %d", resp.StatusCode)
+                }</span>
+                <span class="cov0" title="0">cs.t.Log("All events cleared on remote server")
+                return</span>
+        }
+
+        // Local server - direct manipulation
+        <span class="cov0" title="0">cs.mu.Lock()
+        defer cs.mu.Unlock()
+
+        cs.events = make(map[string]map[string]CalendarEvent)
+        cs.t.Log("All events cleared")</span>
+}
+
+// handleCalendar serves the ICS calendar file for a specific server
+func (cs *CalendarServer) handleCalendar(w http.ResponseWriter, r *http.Request) <span class="cov0" title="0">{
+        // Extract server name from path: /server-name/basic.ics
+        path := strings.Trim(r.URL.Path, "/")
+        parts := strings.Split(path, "/")
+
+        if len(parts) != 2 || parts[1] != "basic.ics" </span><span class="cov0" title="0">{
+                http.Error(w, "Not found - expected /{server-name}/basic.ics", http.StatusNotFound)
+                return
+        }</span>
+
+        <span class="cov0" title="0">serverName := parts[0]
+
+        cs.mu.RLock()
+        serverEvents := cs.events[serverName]
+        eventCount := len(serverEvents)
+        cs.mu.RUnlock()
+
+        cs.t.Logf("Calendar requested for %s (%d event(s))", serverName, eventCount)
+
+        ics := cs.generateICS(serverName, serverEvents)
+        w.Header().Set("Content-Type", "text/calendar")
+        w.Write([]byte(ics))</span>
+}
+
+// handleAddEvent handles adding events via HTTP POST
+func (cs *CalendarServer) handleAddEvent(w http.ResponseWriter, r *http.Request) <span class="cov0" title="0">{
+        if r.Method != http.MethodPost </span><span class="cov0" title="0">{
+                http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+                return
+        }</span>
+
+        <span class="cov0" title="0">serverName := r.URL.Query().Get("server")
+        eventID := r.URL.Query().Get("id")
+        summary := r.URL.Query().Get("summary")
+        startTime := r.URL.Query().Get("start")
+
+        if serverName == "" || eventID == "" || summary == "" || startTime == "" </span><span class="cov0" title="0">{
+                http.Error(w, "Missing parameters (server, id, summary, start required)", http.StatusBadRequest)
+                return
+        }</span>
+
+        // Parse start time (RFC3339 or iCal format)
+        <span class="cov0" title="0">var parsedTime time.Time
+        var err error
+
+        // Try RFC3339 first
+        parsedTime, err = time.Parse(time.RFC3339, startTime)
+        if err != nil </span><span class="cov0" title="0">{
+                // Try iCal format (20060102T150405Z)
+                parsedTime, err = time.Parse("20060102T150405Z", startTime)
+                if err != nil </span><span class="cov0" title="0">{
+                        http.Error(w, fmt.Sprintf("Invalid time format: %v", err), http.StatusBadRequest)
+                        return
+                }</span>
+        }
+
+        <span class="cov0" title="0">cs.mu.Lock()
+        if cs.events[serverName] == nil </span><span class="cov0" title="0">{
+                cs.events[serverName] = make(map[string]CalendarEvent)
+        }</span>
+        <span class="cov0" title="0">cs.events[serverName][eventID] = CalendarEvent{
+                ID:        eventID,
+                Summary:   summary,
+                StartTime: parsedTime,
+        }
+        cs.mu.Unlock()
+
+        cs.t.Logf("Event added for %s: %s - %s at %s", serverName, eventID, summary, parsedTime.Format(time.RFC3339))
+        fmt.Fprintf(w, "Event added for %s: %s\n", serverName, eventID)</span>
+}
+
+// handleRemoveEvent handles removing events via HTTP POST
+func (cs *CalendarServer) handleRemoveEvent(w http.ResponseWriter, r *http.Request) <span class="cov0" title="0">{
+        if r.Method != http.MethodPost </span><span class="cov0" title="0">{
+                http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+                return
+        }</span>
+
+        <span class="cov0" title="0">serverName := r.URL.Query().Get("server")
+        eventID := r.URL.Query().Get("id")
+
+        if serverName == "" || eventID == "" </span><span class="cov0" title="0">{
+                http.Error(w, "Missing parameters (server, id required)", http.StatusBadRequest)
+                return
+        }</span>
+
+        <span class="cov0" title="0">cs.mu.Lock()
+        if cs.events[serverName] != nil </span><span class="cov0" title="0">{
+                delete(cs.events[serverName], eventID)
+        }</span>
+        <span class="cov0" title="0">cs.mu.Unlock()
+
+        cs.t.Logf("Event removed from %s: %s", serverName, eventID)
+        fmt.Fprintf(w, "Event removed from %s: %s\n", serverName, eventID)</span>
+}
+
+// handleClearEvents handles clearing all events via HTTP POST
+func (cs *CalendarServer) handleClearEvents(w http.ResponseWriter, r *http.Request) <span class="cov0" title="0">{
+        if r.Method != http.MethodPost </span><span class="cov0" title="0">{
+                http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+                return
+        }</span>
+
+        <span class="cov0" title="0">serverName := r.URL.Query().Get("server")
+
+        cs.mu.Lock()
+        if serverName != "" </span><span class="cov0" title="0">{
+                // Clear events for specific server
+                if cs.events[serverName] != nil </span><span class="cov0" title="0">{
+                        cs.events[serverName] = make(map[string]CalendarEvent)
+                }</span>
+                <span class="cov0" title="0">cs.mu.Unlock()
+                cs.t.Logf("All events cleared for %s", serverName)
+                fmt.Fprintf(w, "All events cleared for %s\n", serverName)</span>
+        } else<span class="cov0" title="0"> {
+                // Clear all events
+                cs.events = make(map[string]map[string]CalendarEvent)
+                cs.mu.Unlock()
+                cs.t.Log("All events cleared")
+                fmt.Fprintln(w, "All events cleared")
+        }</span>
+}
+
+// handleListEvents lists all events as JSON
+func (cs *CalendarServer) handleListEvents(w http.ResponseWriter, r *http.Request) <span class="cov0" title="0">{
+        serverName := r.URL.Query().Get("server")
+
+        cs.mu.RLock()
+        defer cs.mu.RUnlock()
+
+        w.Header().Set("Content-Type", "application/json")
+
+        if serverName != "" </span><span class="cov0" title="0">{
+                // List events for specific server
+                serverEvents := cs.events[serverName]
+                fmt.Fprintf(w, "{\n  \"server\": %q,\n  \"count\": %d,\n  \"events\": [\n", serverName, len(serverEvents))
+
+                first := true
+                for _, event := range serverEvents </span><span class="cov0" title="0">{
+                        if !first </span><span class="cov0" title="0">{
+                                fmt.Fprint(w, ",\n")
+                        }</span>
+                        <span class="cov0" title="0">first = false
+                        fmt.Fprintf(w, "    {\n      \"id\": %q,\n      \"summary\": %q,\n      \"start_time\": %q\n    }",
+                                event.ID, event.Summary, event.StartTime.Format(time.RFC3339))</span>
+                }
+
+                <span class="cov0" title="0">fmt.Fprint(w, "\n  ]\n}\n")</span>
+        } else<span class="cov0" title="0"> {
+                // List all events from all servers
+                totalCount := 0
+                for _, serverEvents := range cs.events </span><span class="cov0" title="0">{
+                        totalCount += len(serverEvents)
+                }</span>
+
+                <span class="cov0" title="0">fmt.Fprintf(w, "{\n  \"total_count\": %d,\n  \"servers\": [\n", totalCount)
+
+                firstServer := true
+                for server, serverEvents := range cs.events </span><span class="cov0" title="0">{
+                        if !firstServer </span><span class="cov0" title="0">{
+                                fmt.Fprint(w, ",\n")
+                        }</span>
+                        <span class="cov0" title="0">firstServer = false
+
+                        fmt.Fprintf(w, "    {\n      \"server\": %q,\n      \"count\": %d,\n      \"events\": [\n", server, len(serverEvents))
+
+                        firstEvent := true
+                        for _, event := range serverEvents </span><span class="cov0" title="0">{
+                                if !firstEvent </span><span class="cov0" title="0">{
+                                        fmt.Fprint(w, ",\n")
+                                }</span>
+                                <span class="cov0" title="0">firstEvent = false
+                                fmt.Fprintf(w, "        {\n          \"id\": %q,\n          \"summary\": %q,\n          \"start_time\": %q\n        }",
+                                        event.ID, event.Summary, event.StartTime.Format(time.RFC3339))</span>
+                        }
+
+                        <span class="cov0" title="0">fmt.Fprint(w, "\n      ]\n    }")</span>
+                }
+
+                <span class="cov0" title="0">fmt.Fprint(w, "\n  ]\n}\n")</span>
+        }
+}
+
+// generateICS creates an ICS calendar file from events for a specific server
+func (cs *CalendarServer) generateICS(serverName string, events map[string]CalendarEvent) string <span class="cov0" title="0">{
+        ics := `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//wipe-cli//E2E Test//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:` + serverName + `
+X-WR-TIMEZONE:UTC
+`
+
+        for _, event := range events </span><span class="cov0" title="0">{
+                startTime := event.StartTime.UTC().Format("20060102T150405Z")
+                ics += fmt.Sprintf(`BEGIN:VEVENT
+UID:%s
+SUMMARY:%s
+DTSTART:%s
+DTEND:%s
+END:VEVENT
+`, event.ID, event.Summary, startTime, startTime)
+        }</span>
+
+        <span class="cov0" title="0">ics += "END:VCALENDAR\n"
+        return ics</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
